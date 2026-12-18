@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
@@ -15,11 +16,37 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
+        // Akun Admin Demo (aman untuk repositori & retesting dosen)
+        User::updateOrCreate(
+            ['username' => 'admin_demo'],
+            [
+                'name' => 'Admin Demo',
+                'email' => 'admin.demo@example.com',
+                'role' => 'admin',
+                'password' => Hash::make(env('DEMO_ADMIN_PASSWORD', 'DemoAdmin@123')),
+            ]
+        );
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        // Akun Guru Demo
+        User::updateOrCreate(
+            ['username' => 'guru_demo'],
+            [
+                'name' => 'Guru Demo',
+                'email' => 'guru.demo@example.com',
+                'role' => 'teacher',
+                'password' => Hash::make(env('DEMO_TEACHER_PASSWORD', 'DemoGuru@123')),
+            ]
+        );
+
+        // Akun Orang Tua Demo
+        User::updateOrCreate(
+            ['username' => 'ortu_demo'],
+            [
+                'name' => 'Orang Tua Demo',
+                'email' => 'ortu.demo@example.com',
+                'role' => 'parent',
+                'password' => Hash::make(env('DEMO_PARENT_PASSWORD', 'DemoOrtu@123')),
+            ]
+        );
     }
 }

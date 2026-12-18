@@ -14,14 +14,21 @@ return new class extends Migration
             $table->dropForeign(['parent_id']);
         });
 
-        // Cocokkan akun orang tua menggunakan NISN siswa.
-        // Akun yang tidak ditemukan akan dibiarkan tanpa relasi.
         DB::statement("
-            UPDATE students s
-            LEFT JOIN users u
-                ON u.username = s.nisn
-                AND u.role = 'parent'
-            SET s.parent_id = u.id
+            UPDATE students
+            SET parent_id = (
+                SELECT users.id
+                FROM users
+                WHERE users.username = students.nisn
+                AND users.role = 'parent'
+                LIMIT 1
+            )
+            WHERE EXISTS (
+                SELECT 1
+                FROM users
+                WHERE users.username = students.nisn
+                AND users.role = 'parent'
+            )
         ");
 
         Schema::table('students', function (Blueprint $table) {
@@ -38,12 +45,19 @@ return new class extends Migration
             $table->dropForeign(['parent_id']);
         });
 
-        // Kembalikan relasi berdasarkan NISN ke parent_accounts.
         DB::statement("
-            UPDATE students s
-            LEFT JOIN parent_accounts pa
-                ON pa.nisn = s.nisn
-            SET s.parent_id = pa.id
+            UPDATE students
+            SET parent_id = (
+                SELECT parent_accounts.id
+                FROM parent_accounts
+                WHERE parent_accounts.nisn = students.nisn
+                LIMIT 1
+            )
+            WHERE EXISTS (
+                SELECT 1
+                FROM parent_accounts
+                WHERE parent_accounts.nisn = students.nisn
+            )
         ");
 
         Schema::table('students', function (Blueprint $table) {

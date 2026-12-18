@@ -1,3 +1,4 @@
+
 <?php
 
 use Illuminate\Database\Migrations\Migration;
@@ -11,11 +12,12 @@ return new class extends Migration
         Schema::create('users', function (Blueprint $table) {
             $table->id();
             $table->string('name');
+            $table->string('username')->nullable()->unique();
             $table->string('nip')->nullable()->unique();
             $table->string('email')->nullable()->unique();
             $table->string('npsn')->nullable()->unique();
             $table->timestamp('email_verified_at')->nullable();
-            $table->enum('role', ['admin','teacher','parent'])->default('admin');
+            $table->enum('role', ['admin', 'teacher', 'parent'])->default('parent');
             $table->string('password');
             $table->rememberToken();
             $table->timestamps();

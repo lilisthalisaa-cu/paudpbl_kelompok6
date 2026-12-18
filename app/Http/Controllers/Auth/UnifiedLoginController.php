@@ -31,7 +31,6 @@ class UnifiedLoginController extends Controller
             ->first();
 
         if ($admin && Hash::check($password, $admin->password)) {
-
             Auth::login($admin);
 
             return redirect()->route('admin.dashboard');
@@ -43,7 +42,6 @@ class UnifiedLoginController extends Controller
             ->first();
 
         if ($teacher && Hash::check($password, $teacher->password)) {
-
             Auth::login($teacher);
 
             return redirect()->route('teacher.dashboard');
@@ -55,7 +53,6 @@ class UnifiedLoginController extends Controller
             ->first();
 
         if ($parent && Hash::check($password, $parent->password)) {
-
             Auth::login($parent);
 
             return redirect()->route('parent.dashboard');
@@ -76,56 +73,28 @@ class UnifiedLoginController extends Controller
         $login = trim($request->login);
         $password = $request->password;
 
-        // ADMIN
-        $admin = User::where('username', $login)
-            ->where('role', 'admin')
+        $user = User::where('username', $login)
+            ->whereIn('role', ['admin', 'teacher', 'parent'])
             ->first();
 
-        if ($admin && Hash::check($password, $admin->password)) {
+        if ($user && Hash::check($password, $user->password)) {
+            $token = $user->createToken('sipari-api')->plainTextToken;
 
             return response()->json([
                 'status' => true,
-                'role' => 'admin',
-                'id' => $admin->id,
-                'name' => $admin->name,
+                'token' => $token,
+                'token_type' => 'Bearer',
+                'role' => $user->role,
+                'id' => $user->id,
+                'name' => $user->name,
+                'username' => $user->username,
             ]);
         }
-
-        // TEACHER
-        $teacher = User::where('username', $login)
-            ->where('role', 'teacher')
-            ->first();
-
-        if ($teacher && Hash::check($password, $teacher->password)) {
-
-            return response()->json([
-                'status' => true,
-                'role' => 'teacher',
-                'id' => $teacher->id,
-                'name' => $teacher->name,
-            ]);
-        }
-
-        // PARENT
-$parent = User::where('username', $login)
-    ->where('role', 'parent')
-    ->first();
-
-if ($parent && Hash::check($password, $parent->password)) {
-
-    return response()->json([
-        'status' => true,
-        'role' => 'parent',
-        'id' => $parent->id,
-        'name' => $parent->name,
-        'username' => $parent->username,
-    ]);
-}
 
         return response()->json([
             'status' => false,
             'message' => 'Login gagal',
-        ]);
+        ], 401);
     }
 
     public function destroy(Request $request)

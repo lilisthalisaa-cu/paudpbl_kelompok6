@@ -47,7 +47,7 @@
             <div>
 
                 <h2>
-                    {{ $profile->title }}
+                    {{ $profile?->title ?? 'Profil Sekolah' }}
                 </h2>
 
                 <div class="heading-line"></div>
@@ -59,7 +59,7 @@
         <div class="profile-description">
 
             <p>
-                {{ $profile->description }}
+                {{ $profile?->description ?? 'Data profil sekolah belum tersedia saat ini.' }}
             </p>
 
         </div>

@@ -97,7 +97,7 @@ Route::controller(UnifiedLoginController::class)->group(function () {
 |--------------------------------------------------------------------------
 */
 
-Route::middleware('auth')
+Route::middleware(['auth', 'role:admin'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
@@ -134,8 +134,8 @@ Route::middleware('auth')
         )->name('academic-calendars.store');
 
         Route::get('/academic-calendars/create', function () {
-                return view('admin.academic-calendars.create');
-                })->name('/academic-calendars.create');
+            return view('admin.academic-calendars.create');
+        })->name('academic-calendars.create');
 
         Route::get(
             '/academic-calendars/{academicCalendar}',
@@ -153,10 +153,10 @@ Route::middleware('auth')
         )->name('academic-calendars.destroy');
 
         Route::get('/academic-calendars/{academicCalendar}/edit', [
-        \App\Http\Controllers\Admin\AcademicCalendarController::class,'edit'
+            \App\Http\Controllers\Admin\AcademicCalendarController::class, 'edit'
         ])->name('academic-calendars.edit');
 
-    
+
         /*
         |--------------------------------------------------------------------------
         | KONTEN ADMIN
@@ -254,7 +254,7 @@ Route::middleware('auth')
 |--------------------------------------------------------------------------
 */
 
-Route::middleware('auth')
+Route::middleware(['auth', 'role:teacher'])
     ->prefix('teacher')
     ->name('teacher.')
     ->group(function () {

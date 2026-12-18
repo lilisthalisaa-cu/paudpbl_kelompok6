@@ -7,59 +7,74 @@
 <div class="card">
 
   <style>
-
-    .card{
-      overflow-x:auto;
+    .card {
+      overflow-x: auto;
     }
 
-    .table-wrap{
-      width:100%;
-      overflow-x:auto;
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
     }
 
-    .student-table{
-      width:100%;
-      min-width:1200px;
-      border-collapse:collapse;
+    .student-table {
+      width: 100%;
+      min-width: 1200px;
+      border-collapse: collapse;
     }
 
-    .student-table th{
-      background:#f3f4f6;
-      text-align:left;
-      padding:18px 20px;
-      font-size:15px;
-      font-weight:700;
-      color:#111827;
-      white-space:nowrap;
+    .student-table th {
+      background: #f3f4f6;
+      text-align: left;
+      padding: 18px 20px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #111827;
+      white-space: nowrap;
     }
 
-    .student-table td{
-      padding:20px;
-      border-top:1px solid #e5e7eb;
-      font-size:15px;
-      color:#111827;
-      vertical-align:middle;
-      white-space:nowrap;
+    .student-table td {
+      padding: 20px;
+      border-top: 1px solid #e5e7eb;
+      font-size: 15px;
+      color: #111827;
+      vertical-align: middle;
+      white-space: nowrap;
     }
 
-    .student-table tbody tr:hover{
-      background:#f9fafb;
+    .student-table tbody tr:hover {
+      background: #f9fafb;
     }
 
-    .aksi-group{
-      display:flex;
-      align-items:center;
-      gap:10px;
-      flex-wrap:nowrap;
+    .aksi-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: nowrap;
     }
 
     .btn-edit,
-    .btn-delete{
-      min-width:90px;
-      text-align:center;
-      white-space:nowrap;
+    .btn-delete {
+      min-width: 90px;
+      text-align: center;
+      white-space: nowrap;
     }
 
+    /* FIX PAGINATION DATA SISWA */
+    .pagination-wrap {
+      width: 100%;
+      margin-top: 20px;
+      display: block;
+      overflow-x: auto;
+    }
+
+    /* Mengatur ukuran ikon panah saja */
+    .pagination-wrap svg {
+      width: 20px !important;
+      height: 20px !important;
+      max-width: 20px !important;
+      max-height: 20px !important;
+      flex-shrink: 0;
+    }
   </style>
 
   <div class="toolbar">
@@ -77,7 +92,7 @@
     </div>
 
     <a href="{{ route('admin.students.create') }}"
-       class="btn btn-primary btn-add">
+      class="btn btn-primary btn-add">
 
       + Tambah Siswa
 
@@ -168,15 +183,15 @@
 
             @if($s->is_active)
 
-              <span class="badge badge-ok">
-                Aktif
-              </span>
+            <span class="badge badge-ok">
+              Aktif
+            </span>
 
             @else
 
-              <span class="badge badge-off">
-                Nonaktif
-              </span>
+            <span class="badge badge-off">
+              Nonaktif
+            </span>
 
             @endif
 
@@ -187,15 +202,15 @@
             <div class="aksi-group">
 
               <a href="{{ route('admin.students.edit',$s) }}"
-                 class="btn btn-outline btn-edit">
+                class="btn btn-outline btn-edit">
 
                 Edit
 
               </a>
 
               <form method="POST"
-                    action="{{ route('admin.students.destroy',$s) }}"
-                    onsubmit="return confirm('Hapus data siswa ini?')">
+                action="{{ route('admin.students.destroy',$s) }}"
+                onsubmit="return confirm('Hapus data siswa ini?')">
 
                 @csrf
                 @method('DELETE')
@@ -221,7 +236,7 @@
         <tr>
 
           <td colspan="8"
-              class="empty-table">
+            class="empty-table">
 
             Belum ada data siswa.
 

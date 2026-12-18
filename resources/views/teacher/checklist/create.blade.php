@@ -90,7 +90,7 @@ $students = $students->values();
                 <span class="dc-summary-icon">♧</span>
                 <div>
                     <small>Kelas</small>
-                    <strong>{{ $teacher->schoolClass->name ?? $teacher->school_class_id }}</strong>
+                   <strong>{{ $teacher?->schoolClass?->name ?? $teacher?->school_class_id ?? '-' }}</strong>
                 </div>
             </div>
         </section>

@@ -66,6 +66,20 @@ class ParentDashboardController extends Controller
         $month = $request->month
             ?? now()->format('Y-m');
 
+        if (!$student) {
+            $attendances = collect();
+
+            return view(
+                'parent.attendance.index',
+                compact(
+                    'student',
+                    'attendances',
+                    'month',
+                    'parent'
+                )
+            );
+        }
+
         $date = Carbon::parse($month);
 
         $attendances = StudentAttendance::where(
@@ -102,6 +116,22 @@ class ParentDashboardController extends Controller
 
         $month = $request->month
             ?? now()->format('Y-m');
+
+        if (!$student) {
+            $developments = collect();
+            $chartDevelopments = collect();
+
+            return view(
+                'parent.development.index',
+                compact(
+                    'student',
+                    'developments',
+                    'chartDevelopments',
+                    'month',
+                    'parent'
+                )
+            );
+        }
 
         [$year, $monthOnly] = explode('-', $month);
 
@@ -149,6 +179,19 @@ class ParentDashboardController extends Controller
 
         $student = $data['student'];
         $parent = $data['parent'];
+
+        if (!$student) {
+            $activities = collect();
+
+            return view(
+                'parent.activity.index',
+                compact(
+                    'student',
+                    'activities',
+                    'parent'
+                )
+            );
+        }
 
         $query = ActivityStudent::with('activity')
             ->where(

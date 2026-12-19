@@ -20,12 +20,16 @@ $objectives = $checklists
 <div class="report-page">
     <div class="report-actions">
         <a href="{{ route('teacher.checklist.index') }}" class="report-back">
-            &larr; Kembali ke Daftar Checklist
+            ← Kembali ke Daftar Checklist
         </a>
 
-        <button type="button" onclick="window.print()" class="report-print">
-            Export File
-        </button>
+        @if ($firstChecklist)
+            <a href="{{ route('teacher.checklist.export', \Carbon\Carbon::parse($firstChecklist->date)->format('Y-m-d')) }}"
+               class="report-print"
+               style="text-decoration: none; display: inline-block;">
+                Export File
+            </a>
+        @endif
     </div>
 
     <div class="report-paper">

@@ -102,7 +102,8 @@
       @csrf
 
       <button type="submit"
-        class="btn-action btn-hadir">
+        class="btn-action btn-hadir"
+        style="background-color: #f59e0b; color: #ffffff; border: none; padding: 10px 26px; border-radius: 9999px; font-weight: 700; cursor: pointer;">
         Hadir
       </button>
     </form>
@@ -194,7 +195,8 @@
     @csrf
 
     <button type="submit"
-      class="btn-action btn-pulang">
+      class="btn-action btn-pulang"
+      style="background-color: #f59e0b; color: #ffffff; border: none; padding: 10px 26px; border-radius: 9999px; font-weight: 700; cursor: pointer;">
       Pulang
     </button>
   </form>

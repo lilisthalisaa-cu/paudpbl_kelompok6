@@ -15,6 +15,8 @@
     {{-- TOMBOL KEMBALI --}}
     <div class="checklist-back-action">
         <a href="{{ route('teacher.checklist.create') }}"
+           class="checklist-back-button">
+            ← Kembali ke Input Checklist
             class="checklist-back-button">
             &larr; Kembali ke Input Checklist
         </a>
@@ -126,18 +128,33 @@
                 </thead>
 
                 <tbody>
-                    @forelse ($checklists as $checklist)
+                    @forelse ($checklists as $studentGroup)
+                    @php
+                        $firstItem = $studentGroup->first();
+                        $obj1 = $studentGroup->first(fn($i) => str_contains($i->learning_objective ?? '', 'doa sebelum bepergian')) ?? $studentGroup->get(0);
+                        $obj2 = $studentGroup->first(fn($i) => str_contains($i->learning_objective ?? '', 'berhitung sederhana')) ?? $studentGroup->get(1);
+                        $obj3 = $studentGroup->first(fn($i) => str_contains($i->learning_objective ?? '', 'menceritakan pengalaman')) ?? $studentGroup->get(2);
+                        $obj4 = $studentGroup->first(fn($i) => str_contains($i->learning_objective ?? '', 'aktivitas seni')) ?? $studentGroup->get(3);
+                    @endphp
                     <tr>
                         {{-- NOMOR --}}
                         <td class="text-center">
+                            {{ $loop->iteration }}
                             {{ $checklists->firstItem() + $loop->index }}
                         </td>
 
                         {{-- NAMA SISWA --}}
-                        <td class="student-name">
-                            {{ $checklist->student->name ?? '-' }}
+                        <td class="student-name" style="min-width: 170px; white-space: normal; word-break: break-word;">
+                            {{ $firstItem->student->name ?? '-' }}
                         </td>
 
+                        {{-- TUJUAN PEMBELAJARAN 1 --}}
+                        <td style="min-width: 180px; white-space: normal;">{{ $obj1->context ?? '-' }}</td>
+                        <td class="text-center">
+                            @if (($obj1->status ?? '') === 'SM')
+                                <span class="status-badge status-sm">SM</span>
+                            @elseif (($obj1->status ?? '') === 'BM')
+                                <span class="status-badge status-bm">BM</span>
                         {{-- TUJUAN 1 --}}
                         <td>{{ $checklist->objective1_context ?? '-' }}</td>
                         <td class="text-center">
@@ -162,6 +179,39 @@
                             @endif
                         </td>
 
+                        {{-- TUJUAN PEMBELAJARAN 2 --}}
+                        <td style="min-width: 180px; white-space: normal;">{{ $obj2->context ?? '-' }}</td>
+                        <td class="text-center">
+                            @if (($obj2->status ?? '') === 'SM')
+                                <span class="status-badge status-sm">SM</span>
+                            @elseif (($obj2->status ?? '') === 'BM')
+                                <span class="status-badge status-bm">BM</span>
+                            @else
+                                -
+                            @endif
+                        </td>
+
+                        {{-- TUJUAN PEMBELAJARAN 3 --}}
+                        <td style="min-width: 180px; white-space: normal;">{{ $obj3->context ?? '-' }}</td>
+                        <td class="text-center">
+                            @if (($obj3->status ?? '') === 'SM')
+                                <span class="status-badge status-sm">SM</span>
+                            @elseif (($obj3->status ?? '') === 'BM')
+                                <span class="status-badge status-bm">BM</span>
+                            @else
+                                -
+                            @endif
+                        </td>
+
+                        {{-- TUJUAN PEMBELAJARAN 4 --}}
+                        <td style="min-width: 180px; white-space: normal;">{{ $obj4->context ?? '-' }}</td>
+                        <td class="text-center">
+                            @if (($obj4->status ?? '') === 'SM')
+                                <span class="status-badge status-sm">SM</span>
+                            @elseif (($obj4->status ?? '') === 'BM')
+                                <span class="status-badge status-bm">BM</span>
+                            @else
+                                -
                         {{-- TUJUAN 3 --}}
                         <td>{{ $checklist->objective3_context ?? '-' }}</td>
                         <td class="text-center">
@@ -187,6 +237,8 @@
                         </td>
 
                         {{-- KETERANGAN --}}
+                        <td style="min-width: 120px; white-space: normal;">
+                            {{ $firstItem->notes ?? '-' }}
                         @if ($loop->first)
                         <td class="shared-notes"
                             rowspan="{{ $checklists->count() }}">
@@ -197,6 +249,9 @@
                         {{-- AKSI --}}
                         <td class="col-action">
                             <div class="checklist-actions">
+                                <a href="{{ route('teacher.checklist.show', $firstItem->id) }}"
+                                   class="btn-action btn-view"
+                                   title="Lihat detail">
                                 <a href="{{ route('teacher.checklist.show', $checklist->checklist_id) }}"
                                     class="btn-action btn-view">
                                     Lihat

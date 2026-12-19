@@ -8,26 +8,19 @@
 
 @section('content')
 @php
-$objectives = [
-1 => [
-'objective' => 'Anak mengenal doa sebelum bepergian',
-'context' => 'Mengajak anak membaca doa sebelum bepergian bersama-sama.',
-],
-2 => [
-'objective' => 'Anak berhitung sederhana jumlah benda/objek di tempat rekreasi (jumlah pohon, hewan).',
-'context' => 'Menunjukkan gambar atau mainan hewan dan menyebutkan namanya.',
-],
-3 => [
-'objective' => 'Anak percaya diri menceritakan pengalaman rekreasinya',
-'context' => 'Membacakan buku cerita “Pergi ke Kebun Binatang” dengan gambar menarik.',
-],
-4 => [
-'objective' => 'Anak mencoba aktivitas seni seperti menggambar atau mewarnai tempat rekreasi',
-'context' => 'Anak mewarnai gambar hewan favorit mereka, seperti gajah atau singa.',
-],
-];
+$carbonToday = \Carbon\Carbon::parse($today ?? now()->toDateString());
+$theme = $checklistData['theme'] ?? '-';
 
-$theme = 'REKREASI (1)';
+$objectives = [];
+if (!empty($checklistData['learning_objectives'])) {
+    foreach ($checklistData['learning_objectives'] as $idx => $objText) {
+        $objectives[$idx + 1] = [
+            'objective' => $objText,
+            'context' => $checklistData['contexts'][$idx] ?? '-',
+        ];
+    }
+}
+
 $students = $students->values();
 @endphp
 
@@ -56,6 +49,19 @@ $students = $students->values();
         </div>
 
 
+        {{-- PERINGATAN ERROR / AKHIR PEKAN --}}
+        @if (session('error'))
+        <div class="dc-alert" style="padding: 12px 16px; margin-bottom: 16px; background: #fff3cd; border: 1px solid #ffe69c; border-radius: 6px; color: #664d03;">
+            <strong>{{ session('error') }}</strong>
+        </div>
+        @endif
+
+        @if (!empty($scheduleError))
+        <div class="dc-alert" style="padding: 12px 16px; margin-bottom: 16px; background: #fff3cd; border: 1px solid #ffe69c; border-radius: 6px; color: #664d03;">
+            <strong>{{ $scheduleError }}</strong>
+        </div>
+        @endif
+
         {{-- VALIDASI --}}
         @if ($errors->any())
         <div class="dc-alert">
@@ -74,7 +80,7 @@ $students = $students->values();
                 <span class="dc-summary-icon">▦</span>
                 <div>
                     <small>Tanggal</small>
-                    <strong>{{ now()->translatedFormat('l, d F Y') }}</strong>
+                    <strong>{{ $carbonToday->translatedFormat('l, d F Y') }}</strong>
                 </div>
             </div>
 
@@ -95,10 +101,11 @@ $students = $students->values();
             </div>
         </section>
 
+        @if (!empty($objectives))
         <form id="dailyChecklistForm" action="{{ route('teacher.checklist.store') }}" method="POST">
             @csrf
 
-            <input type="hidden" name="date" value="{{ now()->toDateString() }}">
+            <input type="hidden" name="date" value="{{ $carbonToday->toDateString() }}">
             <input type="hidden" name="theme" value="{{ $theme }}">
 
             {{-- PILIH TUJUAN PEMBELAJARAN SAJA --}}
@@ -262,9 +269,11 @@ $students = $students->values();
                 </button>
             </div>
         </form>
+        @endif
     </div>
 </div>
 
+@if (!empty($objectives))
 <script type="application/json" id="objectiveData">
     @json($objectives)
 </script>
@@ -440,4 +449,5 @@ $students = $students->values();
         changeObjective('1');
     });
 </script>
+@endif
 @endsection

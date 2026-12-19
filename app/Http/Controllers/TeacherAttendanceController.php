@@ -30,24 +30,29 @@ class TeacherAttendanceController extends Controller
     {
         $teacher = Teacher::where('user_id', Auth::id())->first();
 
-        $query = TeacherAttendance::query();
+        if ($teacher === null) {
+            $attendances = collect();
+            $profileMissing = true;
 
-        if ($teacher !== null) {
-            $query->where('teacher_id', $teacher->id);
+            return view('teacher.attendance.index', compact('attendances', 'profileMissing'));
         }
 
-        if ($request->month) {
-            $query->whereMonth('date', date('m', strtotime($request->month)))
-                  ->whereYear('date', date('Y', strtotime($request->month)));
+        $query = TeacherAttendance::where('teacher_id', $teacher->id);
+
+        if ($request->filled('month')) {
+            $timestamp = strtotime((string) $request->input('month'));
+            if ($timestamp !== false) {
+                $query->whereMonth('date', date('m', $timestamp))
+                    ->whereYear('date', date('Y', $timestamp));
+            }
         }
 
         $attendances = $query->latest()->get();
+        $profileMissing = false;
 
-        return view('teacher.attendance.index', compact('attendances'));
+        return view('teacher.attendance.index', compact('attendances', 'profileMissing'));
     }
 
-    
-    // HADIR
     public function hadir()
     {
         $teacher = Teacher::where('user_id', Auth::id())->first();
@@ -74,8 +79,6 @@ class TeacherAttendanceController extends Controller
         return back()->with('success', 'Berhasil presensi hadir.');
     }
 
-    
-    // PULANG
     public function pulang()
     {
         $teacher = Teacher::where('user_id', Auth::id())->first();
@@ -97,27 +100,24 @@ class TeacherAttendanceController extends Controller
         }
 
         $attendance->update([
-            'jam_pulang' => now()->format('H:i:s')
+            'jam_pulang' => now()->format('H:i:s'),
         ]);
 
         return back()->with('success', 'Berhasil presensi pulang.');
     }
 
-   
-    // IZIN / CUTI / SAKIT
     public function izin(Request $request)
     {
         $request->validate([
             'status' => 'required|in:IZIN,CUTI,SAKIT',
             'note' => 'required|string|max:255',
             'surat' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:2048',
-            ],
-            [
+        ], [
             'status.required' => 'Status presensi wajib dipilih.',
-            'status.in'       => 'Status presensi tidak valid.',
-            'surat.mimes'     => 'File surat hanya boleh PDF, JPG, JPEG, atau PNG.',
-            'surat.max'       => 'Ukuran surat maksimal 2 MB.',
-            'note.required'   => 'Keterangan wajib diisi.',
+            'status.in' => 'Status presensi tidak valid.',
+            'surat.mimes' => 'File surat hanya boleh PDF, JPG, JPEG, atau PNG.',
+            'surat.max' => 'Ukuran surat maksimal 2 MB.',
+            'note.required' => 'Keterangan wajib diisi.',
         ]);
 
         $teacher = Teacher::where('user_id', Auth::id())->first();

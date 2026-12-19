@@ -7,6 +7,7 @@ use App\Models\StudentAttendance;
 use App\Models\Teacher;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Validator;
 
 class StudentAttendanceController extends Controller
 {
@@ -23,9 +24,9 @@ class StudentAttendanceController extends Controller
         $classId = $this->teacherClassId();
 
         $students = Student::where(
-                'school_class_id',
-                $classId
-            )
+            'school_class_id',
+            $classId
+        )
             ->orderBy('name')
             ->get();
 
@@ -41,47 +42,41 @@ class StudentAttendanceController extends Controller
     {
         $classId = $this->teacherClassId();
 
-        $student = Student::where(
-                'school_class_id',
-                $classId
-            )
-            ->findOrFail($request->student_id);
-
-        $request->validate([
+        $validated = $request->validate([
             'student_id' => [
                 'required',
-                'exists:students,id'
+                'integer',
+                'exists:students,id',
             ],
-
             'date' => [
                 'required',
-                'date'
+                'date',
             ],
-
             'status' => [
                 'required',
-                'in:HADIR,IZIN,SAKIT,ALPA'
+                'in:HADIR,IZIN,SAKIT,ALPA',
             ],
-
             'note' => [
                 'nullable',
                 'string',
-                'max:255'
+                'max:255',
             ],
         ]);
 
-        StudentAttendance::updateOrCreate(
+        $student = Student::where(
+            'school_class_id',
+            $classId
+        )->findOrFail($validated['student_id']);
 
+        StudentAttendance::updateOrCreate(
             [
                 'student_id' => $student->id,
-                'date' => $request->date,
+                'date' => $validated['date'],
             ],
-
             [
-                'status' => $request->status,
-                'note' => $request->note,
+                'status' => $validated['status'],
+                'note' => $validated['note'] ?? null,
             ]
-
         );
 
         return back()->with(
@@ -95,9 +90,9 @@ class StudentAttendanceController extends Controller
         $classId = $this->teacherClassId();
 
         $students = Student::where(
-                'school_class_id',
-                $classId
-            )
+            'school_class_id',
+            $classId
+        )
             ->orderBy('name')
             ->get();
 
@@ -116,40 +111,77 @@ class StudentAttendanceController extends Controller
         $request->validate([
             'attendances' => [
                 'required',
-                'array'
+                'array',
+                'min:1',
             ],
         ]);
 
-        foreach ($request->attendances as $studentId => $dates) {
+        $attendancesInput = $request->input('attendances', []);
+        $errors = [];
+
+        foreach ($attendancesInput as $studentId => $dates) {
+            if (!is_array($dates) || empty($dates)) {
+                $errors["attendances.{$studentId}"] = ['Data presensi siswa wajib diisi.'];
+                continue;
+            }
 
             $student = Student::where(
-                    'school_class_id',
-                    $classId
-                )
-                ->find($studentId);
+                'school_class_id',
+                $classId
+            )->find($studentId);
 
             if (!$student) {
                 continue;
             }
 
             foreach ($dates as $date => $attendance) {
+                $validator = Validator::make(
+                    is_array($attendance) ? $attendance : [],
+                    [
+                        'status' => ['required', 'in:HADIR,IZIN,SAKIT,ALPA'],
+                        'note' => ['nullable', 'string', 'max:255'],
+                    ],
+                    [
+                        'status.required' => 'Status presensi siswa wajib diisi.',
+                        'status.in' => 'Status presensi siswa tidak valid.',
+                    ]
+                );
 
-                if (!empty($attendance['status'])) {
-
-                    StudentAttendance::updateOrCreate(
-
-                        [
-                            'student_id' => $studentId,
-                            'date' => $date,
-                        ],
-
-                        [
-                            'status' => $attendance['status'],
-                            'note' => $attendance['note'] ?? null,
-                        ]
-
-                    );
+                if ($validator->fails()) {
+                    foreach ($validator->errors()->messages() as $field => $messages) {
+                        $errors["attendances.{$studentId}.{$date}.{$field}"] = $messages;
+                    }
                 }
+            }
+        }
+
+        if (!empty($errors)) {
+            return back()
+                ->withInput()
+                ->withErrors($errors);
+        }
+
+        foreach ($attendancesInput as $studentId => $dates) {
+            $student = Student::where(
+                'school_class_id',
+                $classId
+            )->find($studentId);
+
+            if (!$student) {
+                continue;
+            }
+
+            foreach ($dates as $date => $attendance) {
+                StudentAttendance::updateOrCreate(
+                    [
+                        'student_id' => $student->id,
+                        'date' => $date,
+                    ],
+                    [
+                        'status' => $attendance['status'],
+                        'note' => $attendance['note'] ?? null,
+                    ]
+                );
             }
         }
 
@@ -164,14 +196,11 @@ class StudentAttendanceController extends Controller
         $classId = $this->teacherClassId();
 
         $query = StudentAttendance::with('student')
-
             ->whereHas('student', function ($q) use ($classId) {
-
                 $q->where(
                     'school_class_id',
                     $classId
                 );
-
             });
 
         $date = $request->date
@@ -184,23 +213,18 @@ class StudentAttendanceController extends Controller
             ->get();
 
         $rekap = [
-
             'hadir' => $attendances
                 ->where('status', 'HADIR')
                 ->count(),
-
             'izin' => $attendances
                 ->where('status', 'IZIN')
                 ->count(),
-
             'sakit' => $attendances
                 ->where('status', 'SAKIT')
                 ->count(),
-
             'alpa' => $attendances
                 ->where('status', 'ALPA')
                 ->count(),
-
         ];
 
         return view(

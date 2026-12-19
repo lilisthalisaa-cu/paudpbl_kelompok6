@@ -21,6 +21,26 @@ class DailyChecklistTest extends TestCase
     protected Student $student1;
     protected Student $student2;
 
+    /** @var array<int, array{learning_objective: string, context: string}> */
+    protected array $thursdayObjectives = [
+        [
+            'learning_objective' => 'Anak mampu menyampaikan pendapat tentang tempat yang ingin dikunjungi',
+            'context' => 'Bermain peran berbagi mainan atau tempat bermain bersama teman',
+        ],
+        [
+            'learning_objective' => 'Anak percaya diri menceritakan pengalaman rekreasinya',
+            'context' => 'Anak bercerita tentang bagian taman kota yang mereka sukai',
+        ],
+        [
+            'learning_objective' => 'Anak mengenal berbagai bentuk (lingkaran, persegi, dll) dari benda di tempat rekreasi',
+            'context' => 'Menggunting dan menghias “tiket masuk taman” dari kertas',
+        ],
+        [
+            'learning_objective' => 'Anak membuat prakarya sederhana seperti topi atau tiket mainan',
+            'context' => 'Berpura-pura membeli tiket taman dan bermain di dalamnya',
+        ],
+    ];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -63,30 +83,33 @@ class DailyChecklistTest extends TestCase
         parent::tearDown();
     }
 
+    private function buildObjectivesPayload(string $status): array
+    {
+        return array_map(
+            fn (array $item) => [
+                'learning_objective' => $item['learning_objective'],
+                'context' => $item['context'],
+                'status' => $status,
+            ],
+            $this->thursdayObjectives
+        );
+    }
+
     public function test_checklist_tidak_dapat_disimpan_jika_status_siswa_kosong(): void
     {
+        $student2Objectives = $this->buildObjectivesPayload('SM');
+        $student2Objectives[0]['status'] = '';
+
         $response = $this->post(route('teacher.checklist.store'), [
             'date' => '2026-10-15',
             'checklists' => [
                 [
                     'student_id' => $this->student1->id,
-                    'objectives' => [
-                        [
-                            'learning_objective' => 'Anak mengenal doa sebelum bepergian',
-                            'context' => 'Mengajak anak membaca doa sebelum bepergian bersama-sama',
-                            'status' => 'SM',
-                        ],
-                    ],
+                    'objectives' => $this->buildObjectivesPayload('SM'),
                 ],
                 [
                     'student_id' => $this->student2->id,
-                    'objectives' => [
-                        [
-                            'learning_objective' => 'Anak mengenal doa sebelum bepergian',
-                            'context' => 'Mengajak anak membaca doa sebelum bepergian bersama-sama',
-                            'status' => '',
-                        ],
-                    ],
+                    'objectives' => $student2Objectives,
                 ],
             ],
         ]);
@@ -97,9 +120,6 @@ class DailyChecklistTest extends TestCase
 
     public function test_checklist_berhasil_disimpan_dengan_data_valid(): void
     {
-        $objective = 'Anak mengenal doa sebelum bepergian';
-        $context = 'Mengajak anak membaca doa sebelum bepergian bersama-sama';
-
         $response = $this->post(route('teacher.checklist.store'), [
             'date' => '2026-10-15',
             'theme' => 'REKREASI (1)',
@@ -107,23 +127,11 @@ class DailyChecklistTest extends TestCase
             'checklists' => [
                 [
                     'student_id' => $this->student1->id,
-                    'objectives' => [
-                        [
-                            'learning_objective' => $objective,
-                            'context' => $context,
-                            'status' => 'SM',
-                        ],
-                    ],
+                    'objectives' => $this->buildObjectivesPayload('SM'),
                 ],
                 [
                     'student_id' => $this->student2->id,
-                    'objectives' => [
-                        [
-                            'learning_objective' => $objective,
-                            'context' => $context,
-                            'status' => 'BM',
-                        ],
-                    ],
+                    'objectives' => $this->buildObjectivesPayload('BM'),
                 ],
             ],
         ]);
@@ -131,12 +139,14 @@ class DailyChecklistTest extends TestCase
         $response->assertRedirect(route('teacher.checklist.index'));
         $response->assertSessionHas('success');
 
+        $firstObjective = $this->thursdayObjectives[0]['learning_objective'];
+
         $this->assertDatabaseHas('daily_checklists', [
             'teacher_id' => $this->teacher->id,
             'student_id' => $this->student1->id,
             'school_class_id' => $this->schoolClass->id,
             'date' => '2026-10-15',
-            'learning_objective' => $objective,
+            'learning_objective' => $firstObjective,
             'status' => 'SM',
             'notes' => 'Kegiatan berjalan dengan baik.',
         ]);
@@ -146,16 +156,13 @@ class DailyChecklistTest extends TestCase
             'student_id' => $this->student2->id,
             'school_class_id' => $this->schoolClass->id,
             'date' => '2026-10-15',
-            'learning_objective' => $objective,
+            'learning_objective' => $firstObjective,
             'status' => 'BM',
         ]);
     }
 
     public function test_checklist_yang_disimpan_ulang_diperbarui(): void
     {
-        $objective = 'Anak mengenal doa sebelum bepergian';
-        $context = 'Mengajak anak membaca doa sebelum bepergian bersama-sama';
-
         $payload = [
             'date' => '2026-10-15',
             'theme' => 'REKREASI (1)',
@@ -163,13 +170,11 @@ class DailyChecklistTest extends TestCase
             'checklists' => [
                 [
                     'student_id' => $this->student1->id,
-                    'objectives' => [
-                        [
-                            'learning_objective' => $objective,
-                            'context' => $context,
-                            'status' => 'SM',
-                        ],
-                    ],
+                    'objectives' => $this->buildObjectivesPayload('SM'),
+                ],
+                [
+                    'student_id' => $this->student2->id,
+                    'objectives' => $this->buildObjectivesPayload('SM'),
                 ],
             ],
         ];
@@ -185,11 +190,13 @@ class DailyChecklistTest extends TestCase
             ->assertRedirect(route('teacher.checklist.index'))
             ->assertSessionHasNoErrors();
 
-        $this->assertDatabaseCount('daily_checklists', 1);
+        $expectedCount = count($this->thursdayObjectives) * 2;
+        $this->assertDatabaseCount('daily_checklists', $expectedCount);
+
         $this->assertDatabaseHas('daily_checklists', [
             'student_id' => $this->student1->id,
             'date' => '2026-10-15',
-            'learning_objective' => $objective,
+            'learning_objective' => $this->thursdayObjectives[0]['learning_objective'],
             'status' => 'BM',
             'notes' => 'Catatan diperbarui.',
         ]);

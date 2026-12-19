@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\DailyChecklist;
+use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\Teacher;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class DailyChecklistController extends Controller
 {
@@ -16,7 +19,58 @@ class DailyChecklistController extends Controller
         return Teacher::where(
             'user_id',
             Auth::id()
-        )->firstOrFail();
+        )->first();
+    }
+
+    private function resolveChecklistData($schoolClassId, string $date): array
+    {
+        $carbonDate = Carbon::parse($date);
+
+        // Tolak akhir pekan (Sabtu = 6, Minggu = 7)
+        if ($carbonDate->isWeekend()) {
+            return [
+                'data' => null,
+                'dayNumber' => null,
+                'error' => 'Checklist harian hanya dapat diisi pada hari kerja (Senin–Jumat).',
+            ];
+        }
+
+        // Ambil nomor hari ISO: Senin = 1 ... Jumat = 5
+        $dayNumber = $carbonDate->dayOfWeekIso;
+
+        // Ambil nama kelas dari tabel school_classes (bukan hardcode ID 1/2)
+        $schoolClass = SchoolClass::find($schoolClassId);
+
+        if (!$schoolClass) {
+            return [
+                'data' => null,
+                'dayNumber' => $dayNumber,
+                'error' => 'Kelas guru tidak ditemukan.',
+            ];
+        }
+
+        $className = strtoupper($schoolClass->name);
+
+        if (str_contains($className, 'B')) {
+            $data = $this->checklistKelasB()[$dayNumber] ?? null;
+        } else {
+            // Default ke materi Kelas A untuk Kelas A atau kelas valid lainnya
+            $data = $this->checklistKelasA()[$dayNumber] ?? null;
+        }
+
+        if (!$data) {
+            return [
+                'data' => null,
+                'dayNumber' => $dayNumber,
+                'error' => 'Materi checklist untuk hari tersebut tidak tersedia.',
+            ];
+        }
+
+        return [
+            'data' => $data,
+            'dayNumber' => $dayNumber,
+            'error' => null,
+        ];
     }
 
     // Data checklist statis Kelas A berdasarkan Day 1 - Day 5
@@ -106,227 +160,162 @@ class DailyChecklistController extends Controller
     }
 
     private function checklistKelasB()
-{
-    return [
-        1 => [
-            'theme' => 'REKREASI (1)',
-            'learning_objectives' => [
-                'Anak mengenal doa sebelum bepergian',
-                'Anak berhitung sederhana jumlah benda/objek di tempat rekreasi (jumlah pohon, hewan).',
-                'Anak percaya diri menceritakan pengalaman rekreasinya',
-                'Anak mencoba aktivitas seni seperti menggambar atau mewarnai tempat rekreasi',
+    {
+        return [
+            1 => [
+                'theme' => 'REKREASI (1)',
+                'learning_objectives' => [
+                    'Anak mengenal doa sebelum bepergian',
+                    'Anak berhitung sederhana jumlah benda/objek di tempat rekreasi (jumlah pohon, hewan).',
+                    'Anak percaya diri menceritakan pengalaman rekreasinya',
+                    'Anak mencoba aktivitas seni seperti menggambar atau mewarnai tempat rekreasi',
+                ],
+                'contexts' => [
+                    'Mengajak anak membaca doa sebelum bepergian bersama-sama',
+                    'Menunjukkan gambar atau mainan hewan dan menyebutkan namanya',
+                    'Membacakan buku cerita “Pergi ke Kebun Binatang” dengan gambar menarik',
+                    'Anak mewarnai gambar hewan favorit mereka, seperti gajah atau singa',
+                ],
             ],
-            'contexts' => [
-                'Mengajak anak membaca doa sebelum bepergian bersama-sama',
-                'Menunjukkan gambar atau mainan hewan dan menyebutkan namanya',
-                'Membacakan buku cerita “Pergi ke Kebun Binatang” dengan gambar menarik',
-                'Anak mewarnai gambar hewan favorit mereka, seperti gajah atau singa',
-            ],
-        ],
 
-        2 => [
-            'theme' => 'REKREASI (1)',
-            'learning_objectives' => [
-                'Anak memahami pentingnya menjaga kebersihan di tempat rekreasi',
-                'Anak belajar berbagi kebahagiaan dengan teman',
-                'Anak mengenal berbagai bentuk (lingkaran, persegi, dll) dari benda di tempat rekreasi',
-                'Anak mencoba aktivitas seni seperti menggambar atau mewarnai tempat rekreasi',
+            2 => [
+                'theme' => 'REKREASI (1)',
+                'learning_objectives' => [
+                    'Anak memahami pentingnya menjaga kebersihan di tempat rekreasi',
+                    'Anak belajar berbagi kebahagiaan dengan teman',
+                    'Anak mengenal berbagai bentuk (lingkaran, persegi, dll) dari benda di tempat rekreasi',
+                    'Anak mencoba aktivitas seni seperti menggambar atau mewarnai tempat rekreasi',
+                ],
+                'contexts' => [
+                    'Tanya jawab “Bagaimana cara menjaga taman bermain tetap bersih?”',
+                    'Menyanyikan lagu anak-anak tentang bermain, seperti “Naik-naik ke Puncak Gunung”.',
+                    'Bermain pura-pura di taman bermain (ayunan, perosotan dari kardus atau kursi).',
+                    'Membuat miniatur taman bermain menggunakan kertas atau balok mainan',
+                ],
             ],
-            'contexts' => [
-                'Tanya jawab “Bagaimana cara menjaga taman bermain tetap bersih?”',
-                'Menyanyikan lagu anak-anak tentang bermain, seperti “Naik-naik ke Puncak Gunung”.',
-                'Bermain pura-pura di taman bermain (ayunan, perosotan dari kardus atau kursi).',
-                'Membuat miniatur taman bermain menggunakan kertas atau balok mainan',
-            ],
-        ],
 
-        3 => [
-            'theme' => 'REKREASI (1)',
-            'learning_objectives' => [
-                'Anak mampu mengenal tempat rekreasi favoritnya',
-                'Anak mengenal berbagai bentuk (lingkaran, persegi, dll) dari benda di tempat rekreasi',
-                'Anak berhitung sederhana jumlah benda/objek di tempat rekreasi (jumlah pohon, hewan).',
-                'Anak mencoba aktivitas seni seperti menggambar atau mewarnai tempat rekreasi',
+            3 => [
+                'theme' => 'REKREASI (1)',
+                'learning_objectives' => [
+                    'Anak mampu mengenal tempat rekreasi favoritnya',
+                    'Anak mengenal berbagai bentuk (lingkaran, persegi, dll) dari benda di tempat rekreasi',
+                    'Anak berhitung sederhana jumlah benda/objek di tempat rekreasi (jumlah pohon, hewan).',
+                    'Anak mencoba aktivitas seni seperti menggambar atau mewarnai tempat rekreasi',
+                ],
+                'contexts' => [
+                    'Membacakan cerita “Bermain Pasir di Pantai” sambil menunjuk gambar',
+                    'Bermain pasir kering dan basah dalam wadah kecil untuk mengenali teksturnya',
+                    'Berhitung benda dalam gambar pantai, seperti jumlah kerang atau pohon kelapa',
+                    'Anak mewarnai gambar pemandangan pantai',
+                ],
             ],
-            'contexts' => [
-                'Membacakan cerita “Bermain Pasir di Pantai” sambil menunjuk gambar',
-                'Bermain pasir kering dan basah dalam wadah kecil untuk mengenali teksturnya',
-                'Berhitung benda dalam gambar pantai, seperti jumlah kerang atau pohon kelapa',
-                'Anak mewarnai gambar pemandangan pantai',
-            ],
-        ],
 
-        4 => [
-            'theme' => 'REKREASI (1)',
-            'learning_objectives' => [
-                'Anak mampu menyampaikan pendapat tentang tempat yang ingin dikunjungi',
-                'Anak percaya diri menceritakan pengalaman rekreasinya',
-                'Anak mengenal berbagai bentuk (lingkaran, persegi, dll) dari benda di tempat rekreasi',
-                'Anak membuat prakarya sederhana seperti topi atau tiket mainan',
+            4 => [
+                'theme' => 'REKREASI (1)',
+                'learning_objectives' => [
+                    'Anak mampu menyampaikan pendapat tentang tempat yang ingin dikunjungi',
+                    'Anak percaya diri menceritakan pengalaman rekreasinya',
+                    'Anak mengenal berbagai bentuk (lingkaran, persegi, dll) dari benda di tempat rekreasi',
+                    'Anak membuat prakarya sederhana seperti topi atau tiket mainan',
+                ],
+                'contexts' => [
+                    'Bermain peran berbagi mainan atau tempat bermain bersama teman',
+                    'Anak bercerita tentang bagian taman kota yang mereka sukai',
+                    'Menggunting dan menghias “tiket masuk taman” dari kertas',
+                    'Berpura-pura membeli tiket taman dan bermain di dalamnya',
+                ],
             ],
-            'contexts' => [
-                'Bermain peran berbagi mainan atau tempat bermain bersama teman',
-                'Anak bercerita tentang bagian taman kota yang mereka sukai',
-                'Menggunting dan menghias “tiket masuk taman” dari kertas',
-                'Berpura-pura membeli tiket taman dan bermain di dalamnya',
-            ],
-        ],
 
-        5 => [
-            'theme' => 'REKREASI (1)',
-            'learning_objectives' => [
-                'Anak belajar berbagi kebahagiaan dengan teman',
-                'Anak mengenal berbagai bentuk (lingkaran, persegi, dll) dari benda di tempat rekreasi',
-                'Anak berhitung sederhana jumlah benda/objek di tempat rekreasi (jumlah pohon, hewan).',
-                'Anak mencoba aktivitas seni seperti menggambar atau mewarnai tempat rekreasi',
+            5 => [
+                'theme' => 'REKREASI (1)',
+                'learning_objectives' => [
+                    'Anak belajar berbagi kebahagiaan dengan teman',
+                    'Anak mengenal berbagai bentuk (lingkaran, persegi, dll) dari benda di tempat rekreasi',
+                    'Anak berhitung sederhana jumlah benda/objek di tempat rekreasi (jumlah pohon, hewan).',
+                    'Anak mencoba aktivitas seni seperti menggambar atau mewarnai tempat rekreasi',
+                ],
+                'contexts' => [
+                    'Mengajarkan aturan bermain di playground, seperti tidak berebut mainan',
+                    'Mengenali bentuk-bentuk (lingkaran, kotak) dari mainan di playground',
+                    'Anak menyusun kalimat sederhana, contohnya “Aku suka bermain perosotan.”',
+                    'Bermain pura” playground menggunakan benda di sekitar (kursi untuk perosotan/terowongan).',
+                ],
             ],
-            'contexts' => [
-                'Mengajarkan aturan bermain di playground, seperti tidak berebut mainan',
-                'Mengenali bentuk-bentuk (lingkaran, kotak) dari mainan di playground',
-                'Anak menyusun kalimat sederhana, contohnya “Aku suka bermain perosotan.”',
-                'Bermain pura” playground menggunakan benda di sekitar (kursi untuk perosotan/terowongan).',
-            ],
-        ],
-    ];
-}
+        ];
+    }
 
     public function index(Request $request)
     {
         $teacher = $this->teacherData();
 
-        $students = Student::where(
-            'school_class_id',
-            $teacher->school_class_id
-        )
-        ->orderBy('name')
-        ->get();
+        if (!$teacher) {
+            return view('teacher.checklist.index', [
+                'teacher' => null,
+                'students' => collect(),
+                'checklists' => collect(),
+            ]);
+        }
 
-        $checklists = DailyChecklist::query()
-            ->join(
-                'school_classes',
-                'daily_checklists.school_class_id',
-                '=',
-                'school_classes.id'
-            )
-            ->where(
-                'daily_checklists.teacher_id',
-                $teacher->id
-            )
+        $students = Student::where('school_class_id', $teacher->school_class_id)
+            ->orderBy('name')
+            ->get();
 
-            // Filter tanggal
+        $rawChecklists = DailyChecklist::with('student')
+            ->where('teacher_id', $teacher->id)
             ->when($request->date, function ($query) use ($request) {
-                $query->whereDate(
-                    'daily_checklists.date',
-                    $request->date
-                );
+                $query->whereDate('date', $request->date);
             })
-
-            // Filter tema
             ->when($request->theme, function ($query) use ($request) {
-                $query->where(
-                    'daily_checklists.theme',
-                    'like',
-                    '%' . $request->theme . '%'
-                );
+                $query->where('theme', 'like', '%' . $request->theme . '%');
             })
-
-            // Filter siswa
             ->when($request->student, function ($query) use ($request) {
                 $query->whereHas('student', function ($studentQuery) use ($request) {
-                    $studentQuery->where(
-                        'name',
-                        'like',
-                        '%' . $request->student . '%'
-                    );
+                    $studentQuery->where('name', 'like', '%' . $request->student . '%');
                 });
             })
+            ->orderByDesc('date')
+            ->orderBy('student_id')
+            ->orderBy('id')
+            ->get();
 
-            ->select([
-                'daily_checklists.date',
-                'daily_checklists.school_class_id',
-                'school_classes.name as class_name',
-                'daily_checklists.theme',
-            ])
-
-            // ID salah satu checklist untuk tombol Lihat
-            ->selectRaw(
-                'MIN(daily_checklists.id) as checklist_id'
-            )
-
-            // Jumlah siswa
-            ->selectRaw(
-                'COUNT(DISTINCT daily_checklists.student_id) as student_count'
-            )
-
-            // Jumlah SM
-            ->selectRaw(
-                "SUM(CASE WHEN daily_checklists.status = 'SM' THEN 1 ELSE 0 END) as sm_count"
-            )
-
-            // Jumlah BM
-            ->selectRaw(
-                "SUM(CASE WHEN daily_checklists.status = 'BM' THEN 1 ELSE 0 END) as bm_count"
-            )
-
-            ->groupBy(
-                'daily_checklists.date',
-                'daily_checklists.school_class_id',
-                'school_classes.name',
-                'daily_checklists.theme'
-            )
-
-            ->orderByDesc('daily_checklists.date')
-
-            ->paginate(10)
-
-            ->withQueryString();
+        // Kelompokkan per tanggal + siswa agar 1 siswa = 1 baris
+        $checklists = $rawChecklists
+            ->groupBy(function ($item) {
+                return $item->date . '_' . $item->student_id;
+            })
+            ->values();
 
         return view(
             'teacher.checklist.index',
-            compact(
-                'teacher',
-                'students',
-                'checklists'
-            )
+            compact('teacher', 'students', 'checklists')
         );
     }
 
-    public function create()
+    public function create(Request $request)
     {
         $teacher = $this->teacherData();
+        $today = $request->input('date', now()->toDateString());
+
+        if (!$teacher) {
+            return view('teacher.checklist.create', [
+                'teacher' => null,
+                'students' => collect(),
+                'checklistData' => null,
+                'today' => $today,
+                'scheduleError' => 'Data profil guru belum tertaut pada akun ini.',
+            ]);
+        }
 
         $students = Student::where(
             'school_class_id',
             $teacher->school_class_id
         )
-        ->orderBy('name')
-        ->get();
+            ->orderBy('name')
+            ->get();
 
-        // Menentukan Day berdasarkan hari
-        $dayMap = [
-            1 => 1, // Senin
-            2 => 2, // Selasa
-            3 => 3, // Rabu
-            4 => 4, // Kamis
-            5 => 5, // Jumat
-        ];
-
-        $dayNumber = 1;
-
-        $checklistData = null;
-
-        if ($dayNumber !== null) {
-
-            if ($teacher->school_class_id == 1) {
-                $checklistData = $this->checklistKelasA()[$dayNumber];
-            }
-
-            if ($teacher->school_class_id == 2) {
-                $checklistData = $this->checklistKelasB()[$dayNumber];
-            }
-        }
-
-        $today = now()->toDateString();
+        $resolved = $this->resolveChecklistData($teacher->school_class_id, $today);
+        $checklistData = $resolved['data'];
+        $scheduleError = $resolved['error'];
 
         return view(
             'teacher.checklist.create',
@@ -334,177 +323,195 @@ class DailyChecklistController extends Controller
                 'teacher',
                 'students',
                 'checklistData',
-                'today'
+                'today',
+                'scheduleError'
             )
         );
     }
 
     public function store(Request $request)
-{
-    $teacher = $this->teacherData();
+    {
+        $teacher = $this->teacherData();
 
-    // Tanggal otomatis sesuai tanggal saat checklist disimpan
-    $today = now()->toDateString();
+        if (!$teacher) {
+            return redirect()
+                ->route('teacher.dashboard')
+                ->with('error', 'Data profil guru belum tertaut pada akun ini.');
+        }
 
-    // Menentukan Day berdasarkan hari
-    $dayNumber = 1;
+        // Ambil tanggal dari input form atau hari ini
+        $today = $request->input('date', now()->toDateString());
 
-    // Hanya Senin - Jumat
-    if ($dayNumber < 1 || $dayNumber > 5) {
-        return back()->with(
-            'error',
-            'Checklist hanya dapat diinput pada hari Senin sampai Jumat.'
-        );
-    }
+        $resolved = $this->resolveChecklistData($teacher->school_class_id, $today);
 
-    /*
-     * Menentukan data checklist berdasarkan kelas guru.
-     * ID 1 = Kelas A
-     * ID 2 = Kelas B
-     */
-    if ($teacher->school_class_id == 1) {
-        $checklistData = $this->checklistKelasA()[$dayNumber];
-    } elseif ($teacher->school_class_id == 2) {
-        $checklistData = $this->checklistKelasB()[$dayNumber];
-    } else {
-        return back()->with(
-            'error',
-            'Kelas guru tidak ditemukan.'
-        );
-    }
+        if ($resolved['error'] !== null) {
+            return back()
+                ->withInput()
+                ->with('error', $resolved['error']);
+        }
 
-    $request->validate([
-        'checklists' => [
-            'required',
-            'array'
-        ],
+        $checklistData = $resolved['data'];
+        $expectedObjectives = $checklistData['learning_objectives'];
+        $expectedStudents = Student::where('school_class_id', $teacher->school_class_id)
+            ->orderBy('name')
+            ->get();
 
-        'checklists.*.students' => [
-            'required',
-            'array'
-        ],
+        if ($expectedStudents->isEmpty()) {
+            return back()
+                ->withInput()
+                ->with('error', 'Tidak ada siswa aktif di kelas ini.');
+        }
 
-        'checklists.*.students.*.status' => [
-            'required',
-            'in:SM,BM'
-        ],
+        $request->validate([
+            'checklists' => ['required', 'array'],
+            'checklists.*.student_id' => ['required', 'integer'],
+            'checklists.*.objectives' => ['required', 'array'],
+            'checklists.*.objectives.*.learning_objective' => ['required', 'string'],
+            'checklists.*.objectives.*.context' => ['nullable', 'string'],
+            'checklists.*.objectives.*.status' => ['required', 'in:SM,BM'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
 
-        'checklists.*.notes' => [
-            'nullable',
-            'string',
-            'max:500'
-        ],
-    ]);
+        // Validasi kelengkapan seluruh kombinasi siswa & tujuan pembelajaran
+        $submittedByStudent = collect($request->input('checklists'))
+            ->keyBy(fn ($item) => (int) ($item['student_id'] ?? 0));
 
-    /*
-     * Simpan checklist untuk setiap tujuan pembelajaran
-     * dan setiap siswa di kelas guru.
-     */
-    foreach ($checklistData['learning_objectives'] as $index => $objective) {
+        $missingErrors = [];
 
-        $context = $checklistData['contexts'][$index] ?? null;
+        foreach ($expectedStudents as $student) {
+            $studentPayload = $submittedByStudent->get($student->id);
 
-        $notes = $request->checklists[$index]['notes'] ?? null;
-
-        $students = $request->checklists[$index]['students'] ?? [];
-
-        foreach ($students as $studentId => $studentData) {
-
-            // Pastikan siswa memang berada di kelas guru
-            $student = Student::where(
-                'school_class_id',
-                $teacher->school_class_id
-            )
-            ->find($studentId);
-
-            if (!$student) {
+            if (!$studentPayload || empty($studentPayload['objectives'])) {
+                $missingErrors[] = "Checklist untuk siswa {$student->name} belum lengkap.";
                 continue;
             }
 
-            /*
-             * Jika checklist pada tanggal yang sama sudah pernah
-             * disimpan, data diperbarui.
-             *
-             * Jika tanggal berbeda, data lama tetap tersimpan.
-             */
-            DailyChecklist::updateOrCreate(
-                [
-                    'teacher_id' => $teacher->id,
-                    'student_id' => $student->id,
-                    'school_class_id' => $teacher->school_class_id,
-                    'date' => $today,
-                    'learning_objective' => $objective,
-                ],
-                [
-                    'theme' => $checklistData['theme'],
-                    'context' => $context,
-                    'observation' => null,
-                    'status' => $studentData['status'],
-                    'notes' => $notes,
-                ]
-            );
+            $submittedObjectives = collect($studentPayload['objectives'])
+                ->keyBy('learning_objective');
+
+            foreach ($expectedObjectives as $objectiveText) {
+                $obj = $submittedObjectives->get($objectiveText);
+
+                if (!$obj || empty($obj['status']) || !in_array($obj['status'], ['SM', 'BM'], true)) {
+                    $missingErrors[] = "Status perkembangan untuk siswa {$student->name} pada tujuan \"{$objectiveText}\" wajib diisi (SM/BM).";
+                }
+            }
         }
+
+        if (!empty($missingErrors)) {
+            throw ValidationException::withMessages([
+                'checklists' => $missingErrors,
+            ]);
+        }
+
+        $theme = $checklistData['theme'];
+        $notes = $request->input('notes');
+
+        DB::transaction(function () use (
+            $expectedStudents,
+            $submittedByStudent,
+            $expectedObjectives,
+            $checklistData,
+            $teacher,
+            $today,
+            $theme,
+            $notes
+        ) {
+            foreach ($expectedStudents as $student) {
+                $studentPayload = $submittedByStudent->get($student->id);
+                $submittedObjectives = collect($studentPayload['objectives'])
+                    ->keyBy('learning_objective');
+
+                foreach ($expectedObjectives as $index => $objectiveText) {
+                    $objectiveData = $submittedObjectives->get($objectiveText);
+                    $context = $checklistData['contexts'][$index] ?? ($objectiveData['context'] ?? null);
+
+                    DailyChecklist::updateOrCreate(
+                        [
+                            'teacher_id' => $teacher->id,
+                            'student_id' => $student->id,
+                            'school_class_id' => $teacher->school_class_id,
+                            'date' => $today,
+                            'learning_objective' => $objectiveText,
+                        ],
+                        [
+                            'theme' => $theme,
+                            'context' => $context,
+                            'observation' => null,
+                            'status' => $objectiveData['status'],
+                            'notes' => $notes,
+                        ]
+                    );
+                }
+            }
+        });
+
+        return redirect()
+            ->route('teacher.checklist.index')
+            ->with(
+                'success',
+                'Checklist harian berhasil disimpan.'
+            );
     }
 
-    return redirect()
-        ->route('teacher.checklist.index')
-        ->with(
-            'success',
-            'Checklist harian berhasil disimpan.'
-        );
-    }
 
     public function show($id)
-{
-    $teacher = $this->teacherData();
+    {
+        $teacher = $this->teacherData();
 
-    // Ambil satu data sebagai acuan tanggal dan kelas
-    $firstChecklist = DailyChecklist::where(
-        'teacher_id',
-        $teacher->id
-    )->findOrFail($id);
+        if (!$teacher) {
+            return redirect()
+                ->route('teacher.dashboard')
+                ->with('error', 'Data profil guru belum tertaut pada akun ini.');
+        }
 
-    // Ambil seluruh checklist pada tanggal dan kelas yang sama
-    $checklists = DailyChecklist::with([
-        'student',
-        'teacher',
-        'schoolClass'
-    ])
-    ->where(
-        'teacher_id',
-        $teacher->id
-    )
-    ->whereDate(
-        'date',
-        $firstChecklist->date
-    )
-    ->where(
-        'school_class_id',
-        $firstChecklist->school_class_id
-    )
-    ->orderBy('id')
-    ->get();
+        // Ambil satu data sebagai acuan tanggal dan kelas
+        $firstChecklist = DailyChecklist::where(
+            'teacher_id',
+            $teacher->id
+        )->findOrFail($id);
 
-    // Ambil seluruh siswa pada kelas tersebut
-    $students = Student::where(
-        'school_class_id',
-        $firstChecklist->school_class_id
-    )
-    ->orderBy('name')
-    ->get();
-
-    // Kelompokkan berdasarkan tujuan pembelajaran
-    $objectives = $checklists->groupBy('learning_objective');
-
-    return view(
-        'teacher.checklist.show',
-        compact(
+        // Ambil seluruh checklist pada tanggal dan kelas yang sama
+        $checklists = DailyChecklist::with([
+            'student',
             'teacher',
-            'firstChecklist',
-            'checklists',
-            'students',
-            'objectives'
+            'schoolClass'
+        ])
+            ->where(
+                'teacher_id',
+                $teacher->id
+            )
+            ->whereDate(
+                'date',
+                $firstChecklist->date
+            )
+            ->where(
+                'school_class_id',
+                $firstChecklist->school_class_id
+            )
+            ->orderBy('id')
+            ->get();
+
+        // Ambil seluruh siswa pada kelas tersebut
+        $students = Student::where(
+            'school_class_id',
+            $firstChecklist->school_class_id
         )
-    )->with('checklist', $firstChecklist);
-}
+            ->orderBy('name')
+            ->get();
+
+        // Kelompokkan berdasarkan tujuan pembelajaran
+        $objectives = $checklists->groupBy('learning_objective');
+
+        return view(
+            'teacher.checklist.show',
+            compact(
+                'teacher',
+                'firstChecklist',
+                'checklists',
+                'students',
+                'objectives'
+            )
+        )->with('checklist', $firstChecklist);
+    }
 }

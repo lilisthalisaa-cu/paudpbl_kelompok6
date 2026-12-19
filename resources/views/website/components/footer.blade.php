@@ -1,9 +1,16 @@
+@php
+    $schoolName = optional($siteProfile)->name ?: 'KB Roudlotul Ilmi';
+    $addressText = optional($siteProfile)->address ?: 'Alamat belum tersedia';
+    $emailText = optional($siteProfile)->email ?: 'Email belum tersedia';
+    $phoneText = optional($siteProfile)->phone ?: 'Telepon belum tersedia';
+@endphp
+
 <footer>
 
     <div class="container footer-grid">
 
         <div>
-            <h3>KB Roudlotul Ilmi</h3>
+            <h3>{{ $schoolName }}</h3>
 
             <p>
                 Membentuk generasi cerdas dan berakhlak mulia
@@ -13,11 +20,11 @@
         <div>
             <h3>Kontak</h3>
 
-            <p>Dusun Pasinan Timur</p>
+            <p>{{ $addressText }}</p>
 
-            <p>Email: kbroudlotulilmi@gmail.com</p>
+            <p>Email: {{ $emailText }}</p>
 
-            <p>Telp: 0821-4518-2975</p>
+            <p>Telp: {{ $phoneText }}</p>
         </div>
 
         <div>
@@ -31,7 +38,7 @@
     </div>
 
     <div class="copyright">
-        © {{ date('Y') }} KB Roudlotul Ilmi
+        &copy; {{ date('Y') }} {{ $schoolName }}
     </div>
 
 </footer>

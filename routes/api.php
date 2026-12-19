@@ -106,7 +106,7 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // SISWA (Presensi - diakses oleh Guru/Admin yang sudah login)
-    Route::prefix('student')->group(function () {
+    Route::middleware('role:admin,teacher')->prefix('student')->group(function () {
         Route::get('/attendance', [StudentAttendanceController::class, 'index']);
         Route::post('/attendance', [StudentAttendanceController::class, 'store']);
     });

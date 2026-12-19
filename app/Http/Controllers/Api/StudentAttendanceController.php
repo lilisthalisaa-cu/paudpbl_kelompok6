@@ -3,24 +3,84 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Student;
 use App\Models\StudentAttendance;
+use App\Models\Teacher;
 use Illuminate\Http\Request;
 
 class StudentAttendanceController extends Controller
 {
+    private function resolveTeacherClassId(Request $request): ?int
+    {
+        $user = $request->user();
+
+        if (!$user || strtolower(trim((string) $user->role)) !== 'teacher') {
+            return null;
+        }
+
+        $teacher = Teacher::where('user_id', $user->id)->first();
+
+        return $teacher?->school_class_id ? (int) $teacher->school_class_id : null;
+    }
+
+    private function authorizeRole(Request $request)
+    {
+        $user = $request->user();
+
+        if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthenticated.',
+            ], 401);
+        }
+
+        $role = strtolower(trim((string) $user->role));
+
+        if (!in_array($role, ['admin', 'teacher'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Forbidden.',
+            ], 403);
+        }
+
+        return null;
+    }
+
     public function index(Request $request)
     {
-        $studentId = $request->student_id;
+        if ($response = $this->authorizeRole($request)) {
+            return $response;
+        }
 
-        $attendances = StudentAttendance::query();
+        $user = $request->user();
+        $role = strtolower(trim((string) $user->role));
+        $studentId = $request->query('student_id');
+
+        $query = StudentAttendance::query();
+
+        if ($role === 'teacher') {
+            $teacherClassId = $this->resolveTeacherClassId($request);
+
+            if ($teacherClassId === null) {
+                return response()->json([
+                    'success' => true,
+                    'data' => [],
+                ]);
+            }
+
+            $allowedStudentIds = Student::where('school_class_id', $teacherClassId)
+                ->pluck('id');
+
+            $query->whereIn('student_id', $allowedStudentIds);
+        }
 
         if ($studentId) {
-            $attendances->where('student_id', $studentId);
+            $query->where('student_id', (int) $studentId);
         }
 
         return response()->json([
             'success' => true,
-            'data' => $attendances
+            'data' => $query
                 ->orderBy('date', 'desc')
                 ->get(),
         ]);
@@ -28,18 +88,41 @@ class StudentAttendanceController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
-            'student_id' => 'required',
+        if ($response = $this->authorizeRole($request)) {
+            return $response;
+        }
+
+        $validated = $request->validate([
+            'student_id' => 'required|integer|exists:students,id',
             'date' => 'required|date',
-            'status' => 'required',
-            'note' => 'nullable',
+            'status' => 'required|string|max:50',
+            'note' => 'nullable|string',
         ]);
 
+        $user = $request->user();
+        $role = strtolower(trim((string) $user->role));
+
+        if ($role === 'teacher') {
+            $teacherClassId = $this->resolveTeacherClassId($request);
+            $student = Student::find((int) $validated['student_id']);
+
+            if (
+                $teacherClassId === null
+                || !$student
+                || (int) $student->school_class_id !== $teacherClassId
+            ) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Forbidden: siswa di luar kelas guru.',
+                ], 403);
+            }
+        }
+
         $attendance = StudentAttendance::create([
-            'student_id' => $request->student_id,
-            'date' => $request->date,
-            'status' => $request->status,
-            'note' => $request->note,
+            'student_id' => (int) $validated['student_id'],
+            'date' => $validated['date'],
+            'status' => $validated['status'],
+            'note' => $validated['note'] ?? null,
         ]);
 
         return response()->json([

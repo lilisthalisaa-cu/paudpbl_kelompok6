@@ -2,19 +2,19 @@
 
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use App\Models\User;
-use App\Models\Teacher;
-use App\Models\Student;
-use App\Models\SchoolClass;
 use App\Models\DailyChecklist;
+use App\Models\SchoolClass;
+use App\Models\Student;
+use App\Models\Teacher;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Tests\TestCase;
 
 class DailyChecklistTest extends TestCase
 {
     use RefreshDatabase;
-    
+
     protected User $user;
     protected Teacher $teacher;
     protected SchoolClass $schoolClass;
@@ -25,23 +25,22 @@ class DailyChecklistTest extends TestCase
     {
         parent::setUp();
 
+        // 2026-10-15 adalah Kamis (hari kerja ISO 4)
         Carbon::setTestNow('2026-10-15 08:00:00');
 
-        // Membuat data kelas
         $this->schoolClass = SchoolClass::create([
             'name' => 'Kelas A',
         ]);
 
-        // Membuat akun guru
-        $this->user = User::factory()->create();
+        $this->user = User::factory()->create([
+            'role' => 'teacher',
+        ]);
 
-        // Menghubungkan akun dengan data guru
         $this->teacher = Teacher::create([
             'user_id' => $this->user->id,
             'school_class_id' => $this->schoolClass->id,
         ]);
 
-        // Membuat data siswa
         $this->student1 = Student::create([
             'name' => 'Andi',
             'school_class_id' => $this->schoolClass->id,
@@ -54,7 +53,6 @@ class DailyChecklistTest extends TestCase
             'is_active' => true,
         ]);
 
-        // Login sebagai guru
         $this->actingAs($this->user);
     }
 
@@ -65,28 +63,27 @@ class DailyChecklistTest extends TestCase
         parent::tearDown();
     }
 
-    /**
-     * TC-CHK-046
-     * Menguji apakah sistem menolak penyimpanan checklist
-     * jika status salah satu siswa masih kosong.
-     */
     public function test_checklist_tidak_dapat_disimpan_jika_status_siswa_kosong(): void
     {
-        // Mengirim data checklist melalui request POST ke route penyimpanan.
         $response = $this->post(route('teacher.checklist.store'), [
-
-            // Data checklist yang akan dikirim ke controller.
+            'date' => '2026-10-15',
             'checklists' => [
-                0 => [
-                    'students' => [
-
-                        // Siswa pertama dikirim dengan status SM (valid).
-                        $this->student1->id => [
+                [
+                    'student_id' => $this->student1->id,
+                    'objectives' => [
+                        [
+                            'learning_objective' => 'Anak mengenal doa sebelum bepergian',
+                            'context' => 'Mengajak anak membaca doa sebelum bepergian bersama-sama',
                             'status' => 'SM',
                         ],
-
-                        // Siswa kedua dikirim dengan status kosong untuk menguji validasi.
-                        $this->student2->id => [
+                    ],
+                ],
+                [
+                    'student_id' => $this->student2->id,
+                    'objectives' => [
+                        [
+                            'learning_objective' => 'Anak mengenal doa sebelum bepergian',
+                            'context' => 'Mengajak anak membaca doa sebelum bepergian bersama-sama',
                             'status' => '',
                         ],
                     ],
@@ -94,33 +91,41 @@ class DailyChecklistTest extends TestCase
             ],
         ]);
 
-        // Memastikan sistem mengembalikan error karena ada status siswa yang kosong.
         $response->assertSessionHasErrors();
-
-        // Memastikan tidak ada data checklist yang berhasil disimpan ke database.
         $this->assertDatabaseCount('daily_checklists', 0);
     }
 
-    /**
-     * TC-CHK-047
-     * Memastikan checklist berhasil disimpan dengan data valid.
-     */
     public function test_checklist_berhasil_disimpan_dengan_data_valid(): void
     {
+        $objective = 'Anak mengenal doa sebelum bepergian';
+        $context = 'Mengajak anak membaca doa sebelum bepergian bersama-sama';
+
         $response = $this->post(route('teacher.checklist.store'), [
+            'date' => '2026-10-15',
+            'theme' => 'REKREASI (1)',
+            'notes' => 'Kegiatan berjalan dengan baik.',
             'checklists' => [
-                0 => [
-                    'students' => [
-                        $this->student1->id => [
+                [
+                    'student_id' => $this->student1->id,
+                    'objectives' => [
+                        [
+                            'learning_objective' => $objective,
+                            'context' => $context,
                             'status' => 'SM',
                         ],
-                        $this->student2->id => [
+                    ],
+                ],
+                [
+                    'student_id' => $this->student2->id,
+                    'objectives' => [
+                        [
+                            'learning_objective' => $objective,
+                            'context' => $context,
                             'status' => 'BM',
                         ],
                     ],
                 ],
             ],
-            'notes' => 'Kegiatan berjalan dengan baik.',
         ]);
 
         $response->assertRedirect(route('teacher.checklist.index'));
@@ -131,6 +136,7 @@ class DailyChecklistTest extends TestCase
             'student_id' => $this->student1->id,
             'school_class_id' => $this->schoolClass->id,
             'date' => '2026-10-15',
+            'learning_objective' => $objective,
             'status' => 'SM',
             'notes' => 'Kegiatan berjalan dengan baik.',
         ]);
@@ -140,50 +146,55 @@ class DailyChecklistTest extends TestCase
             'student_id' => $this->student2->id,
             'school_class_id' => $this->schoolClass->id,
             'date' => '2026-10-15',
+            'learning_objective' => $objective,
             'status' => 'BM',
         ]);
     }
 
-    /**
-     * TC-CHK-047
-     * Memastikan data checklist yang disimpan ulang diperbarui,
-     * bukan membuat data duplikat.
-     */
     public function test_checklist_yang_disimpan_ulang_diperbarui(): void
     {
+        $objective = 'Anak mengenal doa sebelum bepergian';
+        $context = 'Mengajak anak membaca doa sebelum bepergian bersama-sama';
+
         $payload = [
+            'date' => '2026-10-15',
+            'theme' => 'REKREASI (1)',
+            'notes' => 'Catatan pertama.',
             'checklists' => [
-                0 => [
-                    'students' => [
-                        $this->student1->id => [
+                [
+                    'student_id' => $this->student1->id,
+                    'objectives' => [
+                        [
+                            'learning_objective' => $objective,
+                            'context' => $context,
                             'status' => 'SM',
                         ],
                     ],
                 ],
             ],
-            'notes' => 'Catatan pertama.',
         ];
 
-        $this->post(route('teacher.checklist.store'), $payload);
+        $this->post(route('teacher.checklist.store'), $payload)
+            ->assertRedirect(route('teacher.checklist.index'))
+            ->assertSessionHasNoErrors();
 
-        $payload['checklists'][0]['students'][$this->student1->id]['status'] = 'BM';
+        $payload['checklists'][0]['objectives'][0]['status'] = 'BM';
         $payload['notes'] = 'Catatan diperbarui.';
 
-        $this->post(route('teacher.checklist.store'), $payload);
+        $this->post(route('teacher.checklist.store'), $payload)
+            ->assertRedirect(route('teacher.checklist.index'))
+            ->assertSessionHasNoErrors();
 
         $this->assertDatabaseCount('daily_checklists', 1);
-
         $this->assertDatabaseHas('daily_checklists', [
             'student_id' => $this->student1->id,
+            'date' => '2026-10-15',
+            'learning_objective' => $objective,
             'status' => 'BM',
             'notes' => 'Catatan diperbarui.',
         ]);
     }
 
-    /**
-     * TC-CHK-048
-     * Memastikan daftar checklist yang sudah disimpan dapat ditampilkan.
-     */
     public function test_daftar_checklist_berhasil_ditampilkan(): void
     {
         DailyChecklist::create([
@@ -191,9 +202,9 @@ class DailyChecklistTest extends TestCase
             'student_id' => $this->student1->id,
             'school_class_id' => $this->schoolClass->id,
             'date' => '2026-10-15',
-            'theme' => 'Rekreasi',
-            'learning_objective' => 'Mengenal lingkungan rekreasi',
-            'context' => 'Kegiatan pengamatan',
+            'theme' => 'REKREASI (1)',
+            'learning_objective' => 'Anak mengenal doa sebelum bepergian',
+            'context' => 'Mengajak anak membaca doa sebelum bepergian bersama-sama',
             'status' => 'SM',
             'notes' => 'Anak mampu mengikuti kegiatan.',
         ]);
@@ -205,10 +216,6 @@ class DailyChecklistTest extends TestCase
         $response->assertSee('Andi');
     }
 
-    /**
-     * TC-CHK-048
-     * Memastikan detail checklist dapat ditampilkan.
-     */
     public function test_detail_checklist_berhasil_ditampilkan(): void
     {
         $checklist = DailyChecklist::create([
@@ -216,16 +223,14 @@ class DailyChecklistTest extends TestCase
             'student_id' => $this->student1->id,
             'school_class_id' => $this->schoolClass->id,
             'date' => '2026-10-15',
-            'theme' => 'Rekreasi',
-            'learning_objective' => 'Mengenal lingkungan rekreasi',
-            'context' => 'Kegiatan pengamatan',
+            'theme' => 'REKREASI (1)',
+            'learning_objective' => 'Anak mengenal doa sebelum bepergian',
+            'context' => 'Mengajak anak membaca doa sebelum bepergian bersama-sama',
             'status' => 'SM',
             'notes' => 'Anak mampu mengikuti kegiatan.',
         ]);
 
-        $response = $this->get(
-            route('teacher.checklist.show', $checklist->id)
-        );
+        $response = $this->get(route('teacher.checklist.show', $checklist->id));
 
         $response->assertOk();
         $response->assertViewIs('teacher.checklist.show');
@@ -233,13 +238,11 @@ class DailyChecklistTest extends TestCase
         $response->assertSee('Anak mampu mengikuti kegiatan.');
     }
 
-    /**
-     * Pengujian tambahan:
-     * Memastikan guru tidak dapat melihat checklist milik guru lain.
-     */
     public function test_guru_tidak_dapat_melihat_checklist_milik_guru_lain(): void
     {
-        $otherUser = User::factory()->create();
+        $otherUser = User::factory()->create([
+            'role' => 'teacher',
+        ]);
 
         $otherTeacher = Teacher::create([
             'user_id' => $otherUser->id,
@@ -251,16 +254,14 @@ class DailyChecklistTest extends TestCase
             'student_id' => $this->student1->id,
             'school_class_id' => $this->schoolClass->id,
             'date' => '2026-10-15',
-            'theme' => 'Rekreasi',
-            'learning_objective' => 'Mengenal lingkungan rekreasi',
-            'context' => 'Kegiatan pengamatan',
+            'theme' => 'REKREASI (1)',
+            'learning_objective' => 'Anak mengenal doa sebelum bepergian',
+            'context' => 'Mengajak anak membaca doa sebelum bepergian bersama-sama',
             'status' => 'SM',
             'notes' => 'Catatan guru lain.',
         ]);
 
-        $response = $this->get(
-            route('teacher.checklist.show', $checklist->id)
-        );
+        $response = $this->get(route('teacher.checklist.show', $checklist->id));
 
         $response->assertNotFound();
     }

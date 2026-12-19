@@ -2,9 +2,10 @@
 
 namespace App\Providers;
 
+use App\Models\Profile;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
-use Carbon\Carbon;
-use Illuminate\Support\Facades\URL;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -21,6 +22,20 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // URL::forceScheme('https');
+        View::composer('website.*', function ($view) {
+            static $siteProfile;
+
+            if ($siteProfile === null) {
+                try {
+                    $siteProfile = Schema::hasTable('profiles')
+                        ? Profile::latest()->first()
+                        : null;
+                } catch (\Throwable $e) {
+                    $siteProfile = null;
+                }
+            }
+
+            $view->with('siteProfile', $siteProfile);
+        });
     }
 }

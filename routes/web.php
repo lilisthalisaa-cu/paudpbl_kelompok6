@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 
 use Illuminate\Support\Facades\Route;
 
@@ -106,15 +106,15 @@ Route::middleware(['auth', 'role:admin'])
             ->name('dashboard');
 
         // Data guru dan siswa
-        Route::resource('teachers', TeacherController::class);
-        Route::resource('students', StudentController::class);
+        Route::resource('teachers', TeacherController::class)->except(['show']);
+        Route::resource('students', StudentController::class)->except(['show']);
 
         // Pengelolaan konten website
-        Route::resource('profile', AdminProfileController::class);
+        Route::resource('profile', AdminProfileController::class)->except(['show']);
         Route::resource('gallery', AdminGalleryController::class);
         Route::resource('program', AdminProgramController::class);
         Route::resource('structure', AdminStructureController::class);
-        Route::resource('contact', AdminContactController::class);
+        Route::resource('contact', AdminContactController::class)->except(['create', 'show']);
 
 
         /*
@@ -155,25 +155,6 @@ Route::middleware(['auth', 'role:admin'])
         Route::get('/academic-calendars/{academicCalendar}/edit', [
             \App\Http\Controllers\Admin\AcademicCalendarController::class, 'edit'
         ])->name('academic-calendars.edit');
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | KONTEN ADMIN
-        |--------------------------------------------------------------------------
-        */
-
-        Route::get('/konten', function () {
-            return view('admin.konten.index');
-        })->name('konten');
-
-        Route::get('/konten/create', function () {
-            return view('admin.konten.create');
-        })->name('konten.create');
-
-        Route::get('/konten/edit', function () {
-            return view('admin.konten.edit');
-        })->name('konten.edit');
 
 
         /*

@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class DailyChecklistController extends Controller
 {
@@ -284,6 +285,107 @@ class DailyChecklistController extends Controller
                 return $item->date . '_' . $item->student_id;
             })
             ->values();
+        $teacherId = optional($teacher)->id;
+        $classId = optional($teacher)->school_class_id;
+
+        $records = $teacherId
+            ? DailyChecklist::with('student')
+                ->where('teacher_id', $teacherId)
+                ->when($request->date, function ($query) use ($request) {
+                    $query->whereDate('date', $request->date);
+                })
+                ->when($request->theme, function ($query) use ($request) {
+                    $query->where(
+                        'theme',
+                        'like',
+                        '%' . $request->theme . '%'
+                    );
+                })
+                ->when($request->student, function ($query) use ($request) {
+                    $query->whereHas('student', function ($studentQuery) use ($request) {
+                        $studentQuery->where(
+                            'name',
+                            'like',
+                            '%' . $request->student . '%'
+                        );
+                    });
+                })
+                ->orderByDesc('date')
+                ->orderBy('student_id')
+                ->orderBy('id')
+                ->get()
+            : collect();
+
+        // Kelompokkan berdasarkan tanggal, kelas, dan tema
+        $groups = $records->groupBy(function ($record) {
+            return $record->date . '|' .
+                $record->school_class_id . '|' .
+                $record->theme;
+        });
+
+        // Ambil kelompok checklist terbaru saja
+        $groups = $groups->take(1);
+
+        $displayRows = collect();
+
+        foreach ($groups as $group) {
+            // Kelompokkan lagi berdasarkan siswa
+            $studentGroups = $group->groupBy('student_id');
+
+            foreach ($studentGroups as $studentRecords) {
+                // Urutkan data sesuai urutan tujuan pembelajaran
+                $studentRecords = $studentRecords
+                    ->sortBy('id')
+                    ->values();
+
+                $first = $studentRecords->first();
+
+                $row = (object) [
+                    'checklist_id' => $first->id,
+                    'student' => $first->student,
+                    'notes' => $first->notes,
+                ];
+
+                // Siapkan empat tujuan pembelajaran
+                for ($i = 0; $i < 4; $i++) {
+                    $item = $studentRecords->get($i);
+                    $number = $i + 1;
+
+                    $row->{'objective' . $number . '_context'} =
+                        $item->context ?? '-';
+
+                    $row->{'objective' . $number . '_status'} =
+                        $item->status ?? '-';
+                }
+
+                $displayRows->push($row);
+            }
+        }
+
+        // Pagination hasil yang sudah dikelompokkan
+        $perPage = 10;
+        $currentPage = LengthAwarePaginator::resolveCurrentPage();
+
+        $currentItems = $displayRows
+            ->forPage($currentPage, $perPage)
+            ->values();
+
+        $checklists = new LengthAwarePaginator(
+            $currentItems,
+            $displayRows->count(),
+            $perPage,
+            $currentPage,
+            [
+                'path' => $request->url(),
+                'query' => $request->query(),
+            ]
+        );
+
+        $students = $classId
+            ? Student::where('school_class_id', $classId)
+                ->orderBy('name')
+                ->get()
+            : collect();
 
         return view(
             'teacher.checklist.index',
@@ -312,6 +414,36 @@ class DailyChecklistController extends Controller
         )
             ->orderBy('name')
             ->get();
+        $classId = optional($teacher)->school_class_id;
+
+        $students = $classId
+            ? Student::where('school_class_id', $classId)
+                ->orderBy('name')
+                ->get()
+            : collect();
+
+        // Menentukan Day berdasarkan hari
+        $dayMap = [
+            1 => 1, // Senin
+            2 => 2, // Selasa
+            3 => 3, // Rabu
+            4 => 4, // Kamis
+            5 => 5, // Jumat
+        ];
+
+        $dayNumber = 1;
+
+        $checklistData = null;
+
+        if ($dayNumber !== null) {
+            if ($classId == 1) {
+                $checklistData = $this->checklistKelasA()[$dayNumber];
+            }
+
+            if ($classId == 2) {
+                $checklistData = $this->checklistKelasB()[$dayNumber];
+            }
+        }
 
         $resolved = $this->resolveChecklistData($teacher->school_class_id, $today);
         $checklistData = $resolved['data'];
@@ -489,6 +621,143 @@ class DailyChecklistController extends Controller
                 'school_class_id',
                 $firstChecklist->school_class_id
             )
+            ->orderBy('id')
+            ->get();
+
+        // Ambil seluruh siswa pada kelas tersebut
+        $students = Student::where(
+            'school_class_id',
+            $firstChecklist->school_class_id
+        )
+            ->orderBy('name')
+            ->get();
+
+        // Kelompokkan berdasarkan tujuan pembelajaran
+        $objectives = $checklists->groupBy('learning_objective');
+
+
+        if (!$teacher) {
+            return back()->with(
+                'error',
+                'Data profil guru belum tertaut pada akun ini.'
+            );
+        }
+
+        // Tanggal otomatis sesuai tanggal saat checklist disimpan
+        $today = now()->toDateString();
+
+        // Menentukan Day berdasarkan hari
+        $dayNumber = 1;
+
+        // Hanya Senin - Jumat
+        if ($dayNumber < 1 || $dayNumber > 5) {
+            return back()->with(
+                'error',
+                'Checklist hanya dapat diinput pada hari Senin sampai Jumat.'
+            );
+        }
+
+        if ($teacher?->school_class_id == 1) {
+            $checklistData = $this->checklistKelasA()[$dayNumber];
+        } elseif ($teacher->school_class_id == 2) {
+            $checklistData = $this->checklistKelasB()[$dayNumber];
+        } else {
+            return back()->with(
+                'error',
+                'Kelas guru tidak ditemukan.'
+            );
+        }
+
+        $request->validate([
+            'checklists' => [
+                'required',
+                'array'
+            ],
+            'checklists.*.students' => [
+                'required',
+                'array'
+            ],
+            'checklists.*.students.*.status' => [
+                'required',
+                'in:SM,BM'
+            ],
+            'notes' => [
+                'nullable',
+                'string',
+                'max:500'
+            ],
+        ]);
+
+        $notes = $request->input('notes');
+
+        foreach ($checklistData['learning_objectives'] as $index => $objective) {
+            $context = $checklistData['contexts'][$index] ?? null;
+            $students = $request->checklists[$index]['students'] ?? [];
+
+            foreach ($students as $studentId => $studentData) {
+                $student = Student::where(
+                    'school_class_id',
+                    $teacher->school_class_id
+                )
+                    ->find($studentId);
+
+                if (!$student) {
+                    continue;
+                }
+
+                DailyChecklist::updateOrCreate(
+                    [
+                        'teacher_id' => $teacher->id,
+                        'student_id' => $student->id,
+                        'school_class_id' => $teacher->school_class_id,
+                        'date' => $today,
+                        'learning_objective' => $objective,
+                    ],
+                    [
+                        'theme' => $checklistData['theme'],
+                        'context' => $context,
+                        'observation' => null,
+                        'status' => $studentData['status'],
+                        'notes' => $notes,
+                    ]
+                );
+            }
+        }
+
+        return redirect()
+            ->route('teacher.checklist.index')
+            ->with(
+                'success',
+                'Checklist harian berhasil disimpan.'
+            );
+    }
+
+    public function show(int $id)
+    {
+        $teacher = $this->teacherData();
+
+        if (!$teacher) {
+            return redirect()
+                ->route('teacher.dashboard')
+                ->with('error', 'Data profil guru belum tertaut pada akun ini.');
+        }
+
+        // Ambil satu data sebagai acuan
+        $firstChecklist = DailyChecklist::where(
+            'teacher_id',
+            $teacher->id
+        )->findOrFail($id);
+
+        // Ambil seluruh checklist pada tanggal, kelas, dan tema yang sama
+        $checklists = DailyChecklist::with([
+            'student',
+            'teacher',
+            'schoolClass'
+        ])
+            ->where('teacher_id', $teacher->id)
+            ->whereDate('date', $firstChecklist->date)
+            ->where('school_class_id', $firstChecklist->school_class_id)
+            ->where('theme', $firstChecklist->theme)
             ->orderBy('id')
             ->get();
 

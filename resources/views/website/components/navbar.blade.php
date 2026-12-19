@@ -1,14 +1,20 @@
+@php
+    $addressText = optional($siteProfile)->address ?: 'Alamat belum tersedia';
+    $phoneText = optional($siteProfile)->phone ?: 'Telepon belum tersedia';
+    $schoolName = optional($siteProfile)->name ?: 'KB Roudlotul Ilmi';
+@endphp
+
 <!-- TOPBAR -->
 <div class="topbar">
 
     <div class="container topbar-wrap">
 
         <div class="topbar-left">
-            📍 Dusun Pasinan Timur, Banyuwangi
+            {{ $addressText }}
         </div>
 
         <div class="topbar-right">
-            📞 0821-4518-2975
+            {{ $phoneText }}
         </div>
 
     </div>
@@ -22,7 +28,7 @@
 
         <!-- LOGO -->
         <a href="/" class="logo">
-            KB Roudlotul Ilmi
+            {{ $schoolName }}
         </a>
 
         <!-- HAMBURGER -->

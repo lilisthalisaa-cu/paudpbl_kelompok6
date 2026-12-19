@@ -47,7 +47,7 @@
             </h3>
 
             <p>
-                {{ $profile->vision }}
+                {{ $profile?->vision ?? 'Data visi sekolah belum tersedia saat ini.' }}
             </p>
 
         </div>
@@ -59,7 +59,7 @@
             </h3>
 
             <p>
-                {{ $profile->mission }}
+                {{ $profile?->mission ?? 'Data misi sekolah belum tersedia saat ini.' }}
             </p>
 
         </div>

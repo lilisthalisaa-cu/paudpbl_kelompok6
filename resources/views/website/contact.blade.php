@@ -38,7 +38,7 @@
                     </h4>
 
                     <p>
-                        {{ $profile->address }}
+                        {{ $profile?->address ?? 'Alamat sekolah belum tersedia saat ini.' }}
                     </p>
 
                 </div>
@@ -50,7 +50,7 @@
                     </h4>
 
                     <p>
-                        {{ $profile->phone }}
+                        {{ $profile?->phone ?? 'Nomor telepon belum tersedia saat ini.' }}
                     </p>
 
                 </div>
@@ -62,7 +62,7 @@
                     </h4>
 
                     <p>
-                        {{ $profile->email }}
+                        {{ $profile?->email ?? 'Email sekolah belum tersedia saat ini.' }}
                     </p>
 
                 </div>

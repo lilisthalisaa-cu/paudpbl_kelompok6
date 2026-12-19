@@ -3,13 +3,13 @@
 namespace App\Http\Controllers\Parent;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityStudent;
+use App\Models\DevelopmentNote;
 use App\Models\Student;
 use App\Models\StudentAttendance;
-use App\Models\DevelopmentNote;
-use App\Models\ActivityStudent;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Carbon\Carbon;
 
 class ParentDashboardController extends Controller
 {
@@ -18,27 +18,54 @@ class ParentDashboardController extends Controller
         Carbon::setLocale('id');
     }
 
-    private function getData()
+    private function resolveParentStudents($parent)
+    {
+        $students = Student::with('schoolClass')
+            ->where('parent_id', $parent->id)
+            ->orderBy('name')
+            ->get();
+
+        if ($students->isEmpty() && !empty($parent->username)) {
+            $students = Student::with('schoolClass')
+                ->where('nisn', trim($parent->username))
+                ->orderBy('name')
+                ->get();
+        }
+
+        return $students;
+    }
+
+    private function getData(?Request $request = null)
     {
         $parent = Auth::user();
 
         if (!$parent) {
-            return null;
+            return [
+                'parent' => null,
+                'students' => collect(),
+                'student' => null,
+            ];
         }
 
-        $student = Student::with('schoolClass')
-            ->where('nisn', trim($parent->username))
-            ->first();
+        $students = $this->resolveParentStudents($parent);
+        $requestedId = $request?->query('student_id') ?? session('parent_selected_student_id');
+
+        $student = $students->firstWhere('id', (int) $requestedId) ?? $students->first();
+
+        if ($student) {
+            session(['parent_selected_student_id' => $student->id]);
+        }
 
         return compact(
             'parent',
+            'students',
             'student'
         );
     }
 
-    public function index()
+    public function index(Request $request)
     {
-        $data = $this->getData();
+        $data = $this->getData($request);
 
         return view(
             'parent.dashboard.index',
@@ -46,9 +73,9 @@ class ParentDashboardController extends Controller
         );
     }
 
-    public function student()
+    public function student(Request $request)
     {
-        $data = $this->getData();
+        $data = $this->getData($request);
 
         return view(
             'parent.student.index',
@@ -58,25 +85,41 @@ class ParentDashboardController extends Controller
 
     public function attendance(Request $request)
     {
-        $data = $this->getData();
+        $data = $this->getData($request);
 
         $student = $data['student'];
+        $students = $data['students'];
         $parent = $data['parent'];
 
         $month = $request->month
             ?? now()->format('Y-m');
 
+        if (!$student) {
+            $attendances = collect();
+
+            return view(
+                'parent.attendance.index',
+                compact(
+                    'student',
+                    'students',
+                    'attendances',
+                    'month',
+                    'parent'
+                )
+            );
+        }
+
         $date = Carbon::parse($month);
 
         $attendances = StudentAttendance::where(
-                'student_id',
-                $student->id
-            )
+            'student_id',
+            $student->id
+        )
             ->whereRaw(
-                "DATE(date) BETWEEN ? AND ?",
+                'DATE(date) BETWEEN ? AND ?',
                 [
-                    $date->startOfMonth()->toDateString(),
-                    $date->endOfMonth()->toDateString()
+                    $date->copy()->startOfMonth()->toDateString(),
+                    $date->copy()->endOfMonth()->toDateString(),
                 ]
             )
             ->orderBy('date', 'desc')
@@ -86,6 +129,7 @@ class ParentDashboardController extends Controller
             'parent.attendance.index',
             compact(
                 'student',
+                'students',
                 'attendances',
                 'month',
                 'parent'
@@ -95,38 +139,56 @@ class ParentDashboardController extends Controller
 
     public function development(Request $request)
     {
-        $data = $this->getData();
+        $data = $this->getData($request);
 
         $student = $data['student'];
+        $students = $data['students'];
         $parent = $data['parent'];
 
         $month = $request->month
             ?? now()->format('Y-m');
 
+        if (!$student) {
+            $developments = collect();
+            $chartDevelopments = collect();
+
+            return view(
+                'parent.development.index',
+                compact(
+                    'student',
+                    'students',
+                    'developments',
+                    'chartDevelopments',
+                    'month',
+                    'parent'
+                )
+            );
+        }
+
         [$year, $monthOnly] = explode('-', $month);
 
         $chartDevelopments = DevelopmentNote::where(
-                'student_id',
-                $student->id
-            )
+            'student_id',
+            $student->id
+        )
             ->where(
                 'year',
-                (int)$year
+                (int) $year
             )
             ->orderBy('month', 'asc')
             ->get();
 
         $developments = DevelopmentNote::where(
-                'student_id',
-                $student->id
-            )
+            'student_id',
+            $student->id
+        )
             ->where(
                 'month',
-                (int)$monthOnly
+                (int) $monthOnly
             )
             ->where(
                 'year',
-                (int)$year
+                (int) $year
             )
             ->orderBy('month', 'desc')
             ->get();
@@ -135,6 +197,7 @@ class ParentDashboardController extends Controller
             'parent.development.index',
             compact(
                 'student',
+                'students',
                 'developments',
                 'chartDevelopments',
                 'month',
@@ -145,10 +208,25 @@ class ParentDashboardController extends Controller
 
     public function activity(Request $request)
     {
-        $data = $this->getData();
+        $data = $this->getData($request);
 
         $student = $data['student'];
+        $students = $data['students'];
         $parent = $data['parent'];
+
+        if (!$student) {
+            $activities = collect();
+
+            return view(
+                'parent.activity.index',
+                compact(
+                    'student',
+                    'students',
+                    'activities',
+                    'parent'
+                )
+            );
+        }
 
         $query = ActivityStudent::with('activity')
             ->where(
@@ -157,11 +235,9 @@ class ParentDashboardController extends Controller
             );
 
         if ($request->date) {
-
             $query->whereHas(
                 'activity',
                 function ($q) use ($request) {
-
                     $q->whereDate(
                         'date',
                         $request->date
@@ -178,15 +254,16 @@ class ParentDashboardController extends Controller
             'parent.activity.index',
             compact(
                 'student',
+                'students',
                 'activities',
                 'parent'
             )
         );
     }
 
-    public function payment()
+    public function payment(Request $request)
     {
-        $data = $this->getData();
+        $data = $this->getData($request);
 
         return view(
             'parent.payment.index',

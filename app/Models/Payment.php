@@ -12,9 +12,10 @@ class Payment extends Model
     protected $fillable = [
         'student_id',
         'bulan',
+        'tahun_tagihan',
         'jumlah',
         'status',
-        'tanggal_bayar'
+        'tanggal_bayar',
     ];
 
     public function student()

@@ -4,6 +4,16 @@
 
 @section('content')
 
+@php
+  $activeYear = (int) ($selectedYear ?? request('tahun', now()->year));
+  $yearOptions = collect($availableYears ?? [$activeYear])
+      ->push($activeYear)
+      ->filter()
+      ->unique()
+      ->sort()
+      ->values();
+@endphp
+
 <div class="payment-page">
 
   <div class="payment-card">
@@ -17,10 +27,24 @@
         </h2>
 
         <div class="payment-muted">
-          Informasi pembayaran siswa.
+          Informasi pembayaran siswa — Periode {{ $activeYear }}.
         </div>
 
       </div>
+
+      <form method="GET" action="{{ url()->current() }}" class="d-flex align-items-center gap-2">
+        <label for="filter_tahun" class="form-label mb-0 fw-semibold">Tahun Tagihan</label>
+        <select id="filter_tahun"
+                name="tahun"
+                class="form-select form-select-sm"
+                onchange="this.form.submit()">
+          @foreach($yearOptions as $year)
+            <option value="{{ $year }}" {{ (int) $year === $activeYear ? 'selected' : '' }}>
+              {{ $year }}
+            </option>
+          @endforeach
+        </select>
+      </form>
 
     </div>
 
@@ -54,7 +78,7 @@
       <div class="payment-table-card">
 
         <div class="table-title">
-          Pembayaran Bulanan
+          Pembayaran Bulanan ({{ $activeYear }})
         </div>
 
         <table class="payment-table">
@@ -64,6 +88,8 @@
             <tr>
 
               <th>Bulan</th>
+
+              <th>Tahun</th>
 
               <th>Nominal</th>
 
@@ -79,10 +105,18 @@
 
             @foreach($payments as $p)
 
+            @php
+              $rowYear = (int) ($p->tahun_tagihan ?? $activeYear);
+            @endphp
+
             <tr>
 
               <td>
                 {{ $p->bulan }}
+              </td>
+
+              <td>
+                {{ $rowYear }}
               </td>
 
               <td>
@@ -112,9 +146,11 @@
                 @if($p->status != 'lunas')
 
                 <button
+                  type="button"
                   class="btn-bayar btn-open-modal"
                   data-student="{{ $student->id }}"
                   data-bulan="{{ $p->bulan }}"
+                  data-tahun="{{ $rowYear }}"
                   data-jumlah="{{ $p->jumlah }}"
                   data-bs-toggle="modal"
                   data-bs-target="#modalBayar">
@@ -177,6 +213,10 @@
                id="bulan">
 
         <input type="hidden"
+               name="tahun_tagihan"
+               id="tahun_tagihan">
+
+        <input type="hidden"
                name="jumlah"
                id="jumlah">
 
@@ -203,17 +243,22 @@ document.querySelectorAll('.btn-open-modal')
 
     btn.addEventListener('click', function(){
 
+        const tahun = this.dataset.tahun;
+
         document.getElementById('student_id').value =
             this.dataset.student;
 
         document.getElementById('bulan').value =
             this.dataset.bulan;
 
+        document.getElementById('tahun_tagihan').value =
+            tahun;
+
         document.getElementById('jumlah').value =
             this.dataset.jumlah;
 
         document.getElementById('modalText').innerText =
-            'Bayar SPP bulan ' + this.dataset.bulan + '?';
+            'Bayar SPP bulan ' + this.dataset.bulan + ' tahun ' + tahun + '?';
 
     });
 

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Models\Student;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -34,19 +35,29 @@ class PaymentController extends Controller
             ->orderBy('name')
             ->get();
 
-        return view(
-            'admin.payments.index',
-            compact(
-                'students'
-            )
-        );
+        return view('admin.payments.index', compact('students'));
     }
 
-    public function show($id)
+    public function show(Request $request, $id)
     {
+        $selectedYear = (int) $request->query('tahun', now()->year);
         $student = Student::with(['schoolClass', 'payments'])->findOrFail($id);
 
-        $paymentMap = $student->payments->keyBy('bulan');
+        $currentYear = (int) now()->year;
+        $defaultYears = range($currentYear - 1, $currentYear + 2);
+
+        $availableYears = $student->payments
+            ->pluck('tahun_tagihan')
+            ->filter()
+            ->merge($defaultYears)
+            ->push($selectedYear)
+            ->unique()
+            ->sort()
+            ->values();
+
+        $paymentMap = $student->payments
+            ->where('tahun_tagihan', $selectedYear)
+            ->keyBy('bulan');
 
         $data = [];
 
@@ -56,6 +67,7 @@ class PaymentController extends Controller
             } else {
                 $data[] = (object) [
                     'bulan' => $month,
+                    'tahun_tagihan' => $selectedYear,
                     'jumlah' => 30000,
                     'status' => 'belum',
                 ];
@@ -65,6 +77,8 @@ class PaymentController extends Controller
         return view('admin.payments.show', [
             'student' => $student,
             'payments' => $data,
+            'selectedYear' => $selectedYear,
+            'availableYears' => $availableYears,
         ]);
     }
 
@@ -73,6 +87,7 @@ class PaymentController extends Controller
         $data = $request->validate([
             'student_id' => ['required', 'integer', 'exists:students,id'],
             'bulan' => ['required', 'string', Rule::in(self::VALID_MONTHS)],
+            'tahun_tagihan' => ['nullable', 'integer', 'between:2000,2100'],
             'jumlah' => ['required', 'numeric', 'min:1', 'max:100000000'],
             'tanggal_bayar' => ['nullable', 'date'],
         ], [
@@ -90,6 +105,7 @@ class PaymentController extends Controller
         $bulan = $data['bulan'];
         $jumlah = (float) $data['jumlah'];
         $tanggalBayar = $data['tanggal_bayar'] ?? now()->toDateString();
+        $tahunTagihan = (int) ($data['tahun_tagihan'] ?? Carbon::parse($tanggalBayar)->year);
 
         $table = (new Payment())->getTable();
 
@@ -97,11 +113,13 @@ class PaymentController extends Controller
             $table,
             $studentId,
             $bulan,
+            $tahunTagihan,
             $jumlah,
             $tanggalBayar
         ) {
             $query = Payment::query()
                 ->where('student_id', $studentId)
+                ->where('tahun_tagihan', $tahunTagihan)
                 ->where('bulan', $bulan);
 
             if (Schema::hasColumn($table, 'status')) {
@@ -117,6 +135,7 @@ class PaymentController extends Controller
             $payload = [
                 'student_id' => $studentId,
                 'bulan' => $bulan,
+                'tahun_tagihan' => $tahunTagihan,
                 'jumlah' => $jumlah,
                 'tanggal_bayar' => $tanggalBayar,
             ];
@@ -131,14 +150,17 @@ class PaymentController extends Controller
         });
 
         if ($existing) {
-            return back()
+            return redirect()
+                ->route('admin.payment.show', ['id' => $studentId, 'tahun' => $tahunTagihan])
                 ->withInput()
                 ->withErrors([
-                    'bulan' => "Pembayaran SPP untuk {$bulan} sudah tercatat lunas.",
+                    'bulan' => "Pembayaran SPP untuk {$bulan} {$tahunTagihan} sudah tercatat lunas.",
                 ]);
         }
 
-        return back()->with('success', 'Pembayaran berhasil dicatat');
+        return redirect()
+            ->route('admin.payment.show', ['id' => $studentId, 'tahun' => $tahunTagihan])
+            ->with('success', 'Pembayaran berhasil dicatat');
     }
 
     public function destroy($id)

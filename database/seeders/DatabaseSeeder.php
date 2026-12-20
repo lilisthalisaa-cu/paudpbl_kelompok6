@@ -10,9 +10,26 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             SchoolClassSeeder::class,
-            AdminUserSeeder::class,
-            TeacherUserSeeder::class,
-            ParentUserSeeder::class,
+        ]);
+
+        $privateSeeders = [
+            'Database\\Seeders\\AdminUserSeeder',
+            'Database\\Seeders\\TeacherUserSeeder',
+            'Database\\Seeders\\ParentUserSeeder',
+        ];
+
+        $allPrivateExist = count(array_filter(
+            $privateSeeders,
+            static fn (string $class): bool => class_exists($class)
+        )) === count($privateSeeders);
+
+        if ($allPrivateExist) {
+            $this->call($privateSeeders);
+            return;
+        }
+
+        $this->call([
+            DemoAccountSeeder::class,
         ]);
     }
 }

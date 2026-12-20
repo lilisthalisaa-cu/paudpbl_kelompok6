@@ -20,19 +20,10 @@ class ParentDashboardController extends Controller
 
     private function resolveParentStudents($parent)
     {
-        $students = Student::with('schoolClass')
+        return Student::with('schoolClass')
             ->where('parent_id', $parent->id)
             ->orderBy('name')
             ->get();
-
-        if ($students->isEmpty() && !empty($parent->username)) {
-            $students = Student::with('schoolClass')
-                ->where('nisn', trim($parent->username))
-                ->orderBy('name')
-                ->get();
-        }
-
-        return $students;
     }
 
     private function getData(?Request $request = null)
@@ -54,6 +45,8 @@ class ParentDashboardController extends Controller
 
         if ($student) {
             session(['parent_selected_student_id' => $student->id]);
+        } else {
+            session()->forget('parent_selected_student_id');
         }
 
         return compact(

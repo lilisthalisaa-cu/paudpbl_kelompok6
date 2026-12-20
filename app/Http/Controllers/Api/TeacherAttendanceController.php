@@ -13,7 +13,7 @@ class TeacherAttendanceController extends Controller
     {
         $user = $request->user();
 
-        if (!$user) {
+        if (! $user) {
             return null;
         }
 
@@ -24,7 +24,7 @@ class TeacherAttendanceController extends Controller
     {
         $teacher = $this->resolveTeacher($request);
 
-        if (!$teacher) {
+        if (! $teacher) {
             return response()->json([
                 'success' => true,
                 'role' => 'teacher',
@@ -60,7 +60,7 @@ class TeacherAttendanceController extends Controller
     {
         $teacher = $this->resolveTeacher($request);
 
-        if (!$teacher) {
+        if (! $teacher) {
             return response()->json([
                 'success' => false,
                 'profile_missing' => true,
@@ -76,7 +76,7 @@ class TeacherAttendanceController extends Controller
 
         $date = $validated['date'];
 
-        if (!empty($validated['status'])) {
+        if (! empty($validated['status'])) {
             $existing = TeacherAttendance::where('teacher_id', $teacher->id)
                 ->whereDate('date', $date)
                 ->first();
@@ -106,7 +106,7 @@ class TeacherAttendanceController extends Controller
             ->whereDate('date', $date)
             ->first();
 
-        if (!$attendance) {
+        if (! $attendance) {
             $attendance = TeacherAttendance::create([
                 'teacher_id' => $teacher->id,
                 'date' => $date,
@@ -121,7 +121,7 @@ class TeacherAttendanceController extends Controller
             ], 201);
         }
 
-        if (!$attendance->jam_pulang) {
+        if (! $attendance->jam_pulang) {
             $attendance->update([
                 'jam_pulang' => now()->format('H:i:s'),
             ]);

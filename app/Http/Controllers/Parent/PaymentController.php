@@ -30,18 +30,13 @@ class PaymentController extends Controller
             ->orderBy('name')
             ->get();
 
-        if ($students->isEmpty() && !empty($parent->username)) {
-            $students = Student::with('schoolClass')
-                ->where('nisn', trim($parent->username))
-                ->orderBy('name')
-                ->get();
-        }
-
         $requestedId = $request->query('student_id') ?? session('parent_selected_student_id');
         $student = $students->firstWhere('id', (int) $requestedId) ?? $students->first();
 
         if ($student) {
             session(['parent_selected_student_id' => $student->id]);
+        } else {
+            session()->forget('parent_selected_student_id');
         }
 
         if (!$student) {

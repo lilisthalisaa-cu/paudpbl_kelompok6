@@ -442,7 +442,80 @@ $students = $students->values();
                 alert(
                     'Silakan lengkapi status SM/BM semua siswa pada setiap tujuan pembelajaran.'
                 );
+                return;
             }
+
+            form.querySelectorAll('input[data-mapped="1"]').forEach(el => el.remove());
+
+            const objEntries = Array.isArray(objectives)
+                ? objectives.map((val, idx) => [idx, val])
+                : Object.entries(objectives || {}).sort((a, b) => Number(a[0]) - Number(b[0]));
+
+            const objByIdx = new Map();
+            objEntries.forEach(([key, val], pos) => {
+                const numericKey = Number(key);
+                const mappedIdx = Number.isFinite(numericKey) && numericKey >= 1 ? numericKey - 1 : pos;
+                objByIdx.set(mappedIdx, val);
+            });
+
+            const byStudent = new Map();
+
+            form.querySelectorAll('input[type="radio"][name^="checklists["]:checked').forEach(radio => {
+                const match = radio.name.match(/^checklists\[(\d+)\]\[students\]\[(\d+)\]\[status\]$/);
+                if (!match) return;
+
+                const objIdx = Number(match[1]);
+                const studentId = match[2];
+                const meta = objByIdx.get(objIdx) ?? {};
+
+                const learningObjective =
+                    typeof meta === 'string'
+                        ? meta
+                        : (meta.objective ?? meta.learning_objective ?? meta.text ?? meta.title ?? '');
+                const context = typeof meta === 'object' ? (meta.context ?? '') : '';
+
+                if (!byStudent.has(studentId)) {
+                    byStudent.set(studentId, []);
+                }
+
+                byStudent.get(studentId).push({
+                    learningObjective,
+                    context,
+                    status: radio.value,
+                });
+            });
+
+            let rowIdx = 0;
+            byStudent.forEach((items, studentId) => {
+                const addHidden = (name, value) => {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = name;
+                    input.value = value ?? '';
+                    input.dataset.mapped = '1';
+                    form.appendChild(input);
+                };
+
+                addHidden(`checklists[${rowIdx}][student_id]`, studentId);
+
+                items.forEach((item, j) => {
+                    addHidden(`checklists[${rowIdx}][objectives][${j}][learning_objective]`, item.learningObjective);
+                    addHidden(`checklists[${rowIdx}][objectives][${j}][context]`, item.context);
+                    addHidden(`checklists[${rowIdx}][objectives][${j}][status]`, item.status);
+                });
+
+                rowIdx++;
+            });
+
+            form.querySelectorAll('input[type="radio"][name^="checklists["]').forEach(radio => {
+                radio.disabled = true;
+            });
+        });
+
+        window.addEventListener('pageshow', function() {
+            form.querySelectorAll('input[type="radio"][name^="checklists["]').forEach(radio => {
+                radio.disabled = false;
+            });
         });
 
 

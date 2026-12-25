@@ -164,6 +164,8 @@
 
                 <th>Bulan</th>
 
+                <th>Tahun</th>
+
                 <th>Nominal</th>
 
                 <th>Status</th>
@@ -180,6 +182,10 @@
 
                 <td>
                   {{ $p->bulan ?? '-' }}
+                </td>
+
+                <td>
+                  {{ $p->tahun_tagihan ?? '-' }}
                 </td>
 
                 <td>
@@ -214,7 +220,7 @@
 
               <tr>
 
-                <td colspan="3"
+                <td colspan="4"
                     style="
                       text-align:center;
                       padding:30px;

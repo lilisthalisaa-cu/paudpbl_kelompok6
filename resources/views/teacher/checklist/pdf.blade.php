@@ -11,6 +11,20 @@
 </head>
 
 <body>
+@php
+    $firstChecklist = $checklists->first();
+    $dateCarbon = $date instanceof \Carbon\Carbon ? $date : \Carbon\Carbon::parse($date ?? optional($firstChecklist)->date ?? now());
+    $classModel = $class ?? optional($firstChecklist)->schoolClass;
+    $className = $className ?? optional($classModel)->name ?? '-';
+    $academicYear = $academicYear ?? ($dateCarbon->month >= 7
+        ? $dateCarbon->year . '/' . ($dateCarbon->year + 1)
+        : ($dateCarbon->year - 1) . '/' . $dateCarbon->year);
+    $teacherModel = $teacher ?? optional($firstChecklist)->teacher;
+    $homeroomName = optional($teacherModel)->name
+        ?? optional(optional($teacherModel)->user)->name
+        ?? auth()->user()->name
+        ?? 'RETNO PUJIASTUTI O, S.Psi';
+@endphp
 
     {{-- =====================================================
          DATA SISWA
@@ -28,7 +42,8 @@
          * Data dikelompokkan berdasarkan observation + context.
          */
         $rows = $checklists->groupBy(function ($item) {
-            return ($item->observation ?? '-') . '||' . ($item->context ?? '-');
+            $objective = $item->learning_objective ?: ($item->observation ?: '-');
+            return $objective . '||' . ($item->context ?? '-');
         });
 
         /*
@@ -63,7 +78,7 @@
                 <td class="pdf-title-cell">
                     <div>CEKLIST HARIAN</div>
                     <div>KB ROUDLOTUL ILMI</div>
-                    <div>2024/2025</div>
+                    <div>{{ $academicYear }}</div>
                 </td>
 
                 {{-- TANGGAL --}}
@@ -117,7 +132,7 @@
                 <div class="pdf-page-header">
                     <div>CEKLIST HARIAN</div>
                     <div>KB ROUDLOTUL ILMI</div>
-                    <div>2024/2025</div>
+                    <div>{{ $academicYear }}</div>
                 </div>
             @endif
 
@@ -181,7 +196,7 @@
                             <td class="pdf-number">{{ $loop->iteration }}</td>
 
                             {{-- TUJUAN PEMBELAJARAN --}}
-                            <td class="pdf-objective">{{ $firstRow->observation ?? '-' }}</td>
+                            <td class="pdf-objective">{{ $firstRow->learning_objective ?: ($firstRow->observation ?: '-') }}</td>
 
                             {{-- KONTEKS --}}
                             <td class="pdf-context">{{ $firstRow->context ?? '-' }}</td>
@@ -230,7 +245,7 @@
                         </td>
                         <td></td>
                         <td class="pdf-signature-right">
-                            Wali Kelas B
+                            Wali {{ $className }}
                         </td>
                     </tr>
 
@@ -246,7 +261,7 @@
                         </td>
                         <td></td>
                         <td class="pdf-signature-right">
-                            <strong>RETNO PUJIASTUTI O, S.Psi</strong>
+                            <strong>{{ $homeroomName }}</strong>
                         </td>
                     </tr>
                 </table>

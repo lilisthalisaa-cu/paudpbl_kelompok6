@@ -427,7 +427,7 @@ class DailyChecklistController extends Controller
 
         $checklistData = $resolved['data'];
         $expectedObjectives = $checklistData['learning_objectives'];
-        $expectedStudents = Student::where('school_class_id', $teacher->school_class_id)
+        $expectedStudents = Student::where('school_class_id', $teacher->school_class_id)->where('is_active', true)
             ->orderBy('name')
             ->get();
 

@@ -23,17 +23,19 @@ class PaymentService
             'student_id' => ['required', 'integer', 'exists:students,id'],
             'bulan' => ['required', 'string', Rule::in(self::MONTHS)],
             'tahun_tagihan' => ['nullable', 'integer', 'between:2000,2100'],
-            'jumlah' => ['required', 'numeric', 'gt:0'],
+            'jumlah' => ['required', 'integer', 'min:1', 'max:100000000'],
             'tanggal_bayar' => ['nullable', 'date'],
         ], [
             'bulan.in' => 'Bulan pembayaran tidak valid (gunakan Januari-Desember).',
-            'jumlah.gt' => 'Nominal pembayaran harus lebih dari 0.',
+            'jumlah.integer' => 'Nominal pembayaran harus berupa bilangan bulat.',
+            'jumlah.min' => 'Nominal pembayaran minimal Rp1.',
         ])->validate();
 
         $tanggalBayar = ! empty($data['tanggal_bayar'])
             ? Carbon::parse($data['tanggal_bayar'])
             : now();
         $tahunTagihan = (int) ($data['tahun_tagihan'] ?? $tanggalBayar->year);
+        $jumlah = (int) $data['jumlah'];
 
         $exists = Payment::where('student_id', $data['student_id'])
             ->where('tahun_tagihan', $tahunTagihan)
@@ -47,14 +49,22 @@ class PaymentService
         }
 
         try {
-            return Payment::create([
+            $payment = Payment::create([
                 'student_id' => $data['student_id'],
                 'bulan' => $data['bulan'],
                 'tahun_tagihan' => $tahunTagihan,
-                'jumlah' => $data['jumlah'],
+                'jumlah' => $jumlah,
                 'status' => 'lunas',
                 'tanggal_bayar' => $tanggalBayar->toDateString(),
             ]);
+
+            $payment->refresh();
+
+            if ((int) $payment->jumlah < 1 || $payment->status !== 'lunas') {
+                throw new \RuntimeException('Nilai pembayaran tersimpan tidak sesuai dengan status lunas.');
+            }
+
+            return $payment;
         } catch (QueryException $e) {
             $sqlState = $e->errorInfo[0] ?? null;
             $driverCode = $e->errorInfo[1] ?? null;

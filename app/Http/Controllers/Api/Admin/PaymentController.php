@@ -25,13 +25,18 @@ class PaymentController extends Controller
         ]);
     }
 
-    public function show($id)
+    public function show(Request $request, $id)
     {
+        $rawYear = $request->query('tahun', now()->year);
+        $selectedYear = is_numeric($rawYear) ? (int) $rawYear : (int) now()->year;
+
         $student = Student::with(['schoolClass', 'payments'])->findOrFail($id);
 
         $months = PaymentService::MONTHS;
 
-        $paymentMap = $student->payments->keyBy('bulan');
+        $paymentMap = $student->payments
+            ->filter(fn ($p) => (int) ($p->tahun_tagihan ?? 0) === $selectedYear)
+            ->keyBy('bulan');
 
         $data = [];
 
@@ -41,6 +46,7 @@ class PaymentController extends Controller
             } else {
                 $data[] = [
                     'bulan' => $m,
+                    'tahun_tagihan' => $selectedYear,
                     'jumlah' => 30000,
                     'status' => 'belum',
                 ];
@@ -48,6 +54,7 @@ class PaymentController extends Controller
         }
 
         return response()->json([
+            'tahun_tagihan' => $selectedYear,
             'student' => [
                 'id' => $student->id,
                 'name' => $student->name,

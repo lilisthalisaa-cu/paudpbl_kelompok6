@@ -79,6 +79,21 @@ class StudentAttendanceController extends Controller
             ]
         );
 
+        if ($processedCount === 0) {
+            return back()->with(
+                'error',
+                'Daftar siswa berubah. Tidak ada presensi yang disimpan, silakan muat ulang daftar siswa.'
+            );
+        }
+
+        if (!empty($skippedStudents)) {
+            $skippedList = implode(', ', array_unique($skippedStudents));
+            return back()->with(
+                'warning',
+                "Absensi disimpan untuk {$processedCount} siswa aktif. Siswa dilewati (nonaktif/tidak ditemukan): {$skippedList}."
+            );
+        }
+
         return back()->with(
             'success',
             'Absensi siswa berhasil disimpan.'
@@ -166,6 +181,10 @@ class StudentAttendanceController extends Controller
                 ->withErrors($errors);
         }
 
+        // BUG-40: Hitung siswa yang benar-benar diproses dan yang dilewati
+        $processedCount = 0;
+        $skippedStudents = [];
+
         foreach ($attendancesInput as $studentId => $dates) {
             $student = Student::where(
                 'school_class_id',
@@ -173,21 +192,54 @@ class StudentAttendanceController extends Controller
             )->where('is_active', true)->find($studentId);
 
             if (!$student) {
+                $skippedStudent = Student::where('school_class_id', $classId)->find($studentId);
+                $skippedStudents[] = $skippedStudent ? $skippedStudent->name : "Siswa #{$studentId}";
                 continue;
             }
 
+            $processedCount++;
+
             foreach ($dates as $date => $attendance) {
-                StudentAttendance::updateOrCreate(
-                    [
+                // BUG-38: Pertahankan note lama bila field note tidak dikirim pada bulkStore
+                $existingAttendance = StudentAttendance::where('student_id', $student->id)
+                    ->whereDate('date', $date)
+                    ->orderByDesc('id')
+                    ->first();
+
+                $hasNoteKey = is_array($attendance) && array_key_exists('note', $attendance);
+                $resolvedNote = $hasNoteKey
+                    ? ($attendance['note'] === '' ? null : $attendance['note'])
+                    : ($existingAttendance?->note ?? null);
+
+                if ($existingAttendance) {
+                    $existingAttendance->update([
+                        'status' => $attendance['status'],
+                        'note' => $resolvedNote,
+                    ]);
+                } else {
+                    StudentAttendance::create([
                         'student_id' => $student->id,
                         'date' => $date,
-                    ],
-                    [
                         'status' => $attendance['status'],
-                        'note' => $attendance['note'] ?? null,
-                    ]
-                );
+                        'note' => $resolvedNote,
+                    ]);
+                }
             }
+        }
+
+        if ($processedCount === 0) {
+            return back()->with(
+                'error',
+                'Daftar siswa berubah. Tidak ada presensi yang disimpan, silakan muat ulang daftar siswa.'
+            );
+        }
+
+        if (!empty($skippedStudents)) {
+            $skippedList = implode(', ', array_unique($skippedStudents));
+            return back()->with(
+                'warning',
+                "Absensi disimpan untuk {$processedCount} siswa aktif. Siswa dilewati (nonaktif/tidak ditemukan): {$skippedList}."
+            );
         }
 
         return back()->with(

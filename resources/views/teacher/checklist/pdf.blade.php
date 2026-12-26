@@ -16,9 +16,7 @@
     $dateCarbon = $date instanceof \Carbon\Carbon ? $date : \Carbon\Carbon::parse($date ?? optional($firstChecklist)->date ?? now());
     $classModel = $class ?? optional($firstChecklist)->schoolClass;
     $className = $className ?? optional($classModel)->name ?? '-';
-    $academicYear = $academicYear ?? ($dateCarbon->month >= 7
-        ? $dateCarbon->year . '/' . ($dateCarbon->year + 1)
-        : ($dateCarbon->year - 1) . '/' . $dateCarbon->year);
+    $academicYear = $academicYear ?? \App\Support\AcademicYear::fromDate($dateCarbon);
     $teacherModel = $teacher ?? optional($firstChecklist)->teacher;
     $homeroomName = optional($teacherModel)->name
         ?? optional(optional($teacherModel)->user)->name

@@ -1,3 +1,12 @@
+
+<style>
+.status-select.is-invalid, select.is-invalid {
+  border: 2px solid #dc2626 !important;
+  background-color: #fef2f2 !important;
+  color: #991b1b !important;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.18);
+}
+</style>
 @extends('teacher.layouts.app')
 
 @section('title', 'Absensi Siswa Bulanan')
@@ -22,14 +31,22 @@
 
   </div>
 
-  @if(session('success'))
-
+      @if(session('success'))
     <div class="auth-error">
       {{ session('success') }}
     </div>
-
   @endif
 
+  @if ($errors->any())
+    <div class="alert alert-danger" style="margin-bottom:16px;padding:12px 16px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;">
+      <strong>Periksa kembali isian presensi:</strong>
+      <ul style="margin:6px 0 0 18px;">
+        @foreach ($errors->all() as $err)
+          <li>{{ $err }}</li>
+        @endforeach
+      </ul>
+    </div>
+  @endif
 
   {{-- FILTER BULAN --}}
   <form method="GET">
@@ -98,7 +115,7 @@
 
         <thead>
 
-          <tr>
+          <tr data-active="{{ ($student->is_active ?? true) ? '1' : '0' }}">
 
             <th class="sticky-name">
               Nama Siswa
@@ -143,7 +160,7 @@
 
           @foreach($students as $student)
 
-            <tr>
+            <tr data-active="{{ ($student->is_active ?? true) ? '1' : '0' }}">
 
               <td class="sticky-name student-name">
                 {{ $student->name }}
@@ -176,7 +193,7 @@
 
                   <select
                       name="attendances[{{ $student->id }}][{{ $day->format('Y-m-d') }}][status]"
-                      class="status-select attendance-select {{ $dayClass }}">
+                      class="status-select attendance-select {{ $dayClass }} @error("attendances." . $student->id . "." . $day->format("Y-m-d") . ".status") is-invalid @enderror">
 
                     <option
                       value=""
@@ -186,25 +203,25 @@
 
                     <option
                       value="HADIR"
-                      {{ $savedAttendance && $savedAttendance->status == 'HADIR' ? 'selected' : '' }}>
+                      {{ old("attendances." . $student->id . "." . $day->format("Y-m-d") . ".status", optional($savedAttendance)->status) === 'HADIR' ? 'selected' : '' }}>
                       H
                     </option>
 
                     <option
                       value="IZIN"
-                      {{ $savedAttendance && $savedAttendance->status == 'IZIN' ? 'selected' : '' }}>
+                      {{ old("attendances." . $student->id . "." . $day->format("Y-m-d") . ".status", optional($savedAttendance)->status) === 'IZIN' ? 'selected' : '' }}>
                       I
                     </option>
 
                     <option
                       value="SAKIT"
-                      {{ $savedAttendance && $savedAttendance->status == 'SAKIT' ? 'selected' : '' }}>
+                      {{ old("attendances." . $student->id . "." . $day->format("Y-m-d") . ".status", optional($savedAttendance)->status) === 'SAKIT' ? 'selected' : '' }}>
                       S
                     </option>
 
                     <option
                       value="ALPA"
-                      {{ $savedAttendance && $savedAttendance->status == 'ALPA' ? 'selected' : '' }}>
+                      {{ old("attendances." . $student->id . "." . $day->format("Y-m-d") . ".status", optional($savedAttendance)->status) === 'ALPA' ? 'selected' : '' }}>
                       A
                     </option>
 

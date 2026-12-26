@@ -88,7 +88,7 @@ class PaymentController extends Controller
             'student_id' => ['required', 'integer', 'exists:students,id'],
             'bulan' => ['required', 'string', Rule::in(self::VALID_MONTHS)],
             'tahun_tagihan' => ['nullable', 'integer', 'between:2000,2100'],
-            'jumlah' => ['required', 'numeric', 'min:1', 'max:100000000'],
+            'jumlah' => ['required', 'integer', 'min:1', 'max:100000000'],
             'tanggal_bayar' => ['nullable', 'date'],
         ], [
             'student_id.required' => 'Siswa wajib dipilih.',
@@ -96,14 +96,14 @@ class PaymentController extends Controller
             'bulan.required' => 'Bulan pembayaran wajib dipilih.',
             'bulan.in' => 'Bulan pembayaran tidak valid.',
             'jumlah.required' => 'Nominal pembayaran wajib diisi.',
-            'jumlah.numeric' => 'Nominal pembayaran harus berupa angka.',
+            'jumlah.integer' => 'Nominal pembayaran harus berupa bilangan bulat.',
             'jumlah.min' => 'Nominal pembayaran minimal Rp1.',
             'tanggal_bayar.date' => 'Tanggal bayar tidak valid.',
         ]);
 
         $studentId = (int) $data['student_id'];
         $bulan = $data['bulan'];
-        $jumlah = (float) $data['jumlah'];
+        $jumlah = (int) $data['jumlah'];
         $tanggalBayar = $data['tanggal_bayar'] ?? now()->toDateString();
         $tahunTagihan = (int) ($data['tahun_tagihan'] ?? Carbon::parse($tanggalBayar)->year);
 

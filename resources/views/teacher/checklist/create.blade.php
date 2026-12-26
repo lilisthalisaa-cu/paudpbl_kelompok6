@@ -186,7 +186,7 @@ $students = $students->values();
                         <tbody class="dc-objective-body" data-objective="{{ $objectiveId }}" @if ($objectiveId !==1)
                             hidden @endif>
                             @forelse ($students as $index => $student)
-                            <tr class="dc-student-row" data-name="{{ strtolower($student->name) }}">
+                            <tr class="dc-student-row" data-active="{{ ($student->is_active ?? true) ? '1' : '0' }}" data-name="{{ strtolower($student->name) }}">
                                 <td class="dc-row-number">
                                     {{ $index + 1 }}
                                 </td>
@@ -430,7 +430,17 @@ $students = $students->values();
                 const rows = body.querySelectorAll('.dc-student-row');
 
                 rows.forEach(row => {
-                    if (!row.querySelector('input[type="radio"]:checked')) {
+                    const isInactive = row.dataset.active === '0'
+                        || row.dataset.active === 'false'
+                        || row.classList.contains('is-inactive')
+                        || row.hasAttribute('data-inactive');
+                    const radios = row.querySelectorAll('input[type="radio"]:not(:disabled)');
+
+                    if (isInactive || radios.length === 0) {
+                        return;
+                    }
+
+                    if (!row.querySelector('input[type="radio"]:not(:disabled):checked')) {
                         incomplete = true;
                     }
                 });

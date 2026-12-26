@@ -26,7 +26,7 @@ class StudentAttendanceController extends Controller
         $students = Student::where(
             'school_class_id',
             $classId
-        )
+        )->where('is_active', true)
             ->orderBy('name')
             ->get();
 
@@ -92,7 +92,7 @@ class StudentAttendanceController extends Controller
         $students = Student::where(
             'school_class_id',
             $classId
-        )
+        )->where('is_active', true)
             ->orderBy('name')
             ->get();
 
@@ -128,7 +128,7 @@ class StudentAttendanceController extends Controller
             $student = Student::where(
                 'school_class_id',
                 $classId
-            )->find($studentId);
+            )->where('is_active', true)->find($studentId);
 
             if (!$student) {
                 continue;
@@ -152,10 +152,15 @@ class StudentAttendanceController extends Controller
                         $errors["attendances.{$studentId}.{$date}.{$field}"] = $messages;
                     }
                 }
+                if ($validator->fails() && ($attendance['status'] ?? '') === '') {
+                    $studentName = $student->name ?? "Siswa #{$studentId}";
+                    $errors['attendances_summary'][] = "{$studentName} (tanggal {$date}): status presensi wajib diisi.";
+                }
             }
         }
 
         if (!empty($errors)) {
+            $errors['attendances_summary'] = array_values(array_unique($errors['attendances_summary'] ?? []));
             return back()
                 ->withInput()
                 ->withErrors($errors);
@@ -165,7 +170,7 @@ class StudentAttendanceController extends Controller
             $student = Student::where(
                 'school_class_id',
                 $classId
-            )->find($studentId);
+            )->where('is_active', true)->find($studentId);
 
             if (!$student) {
                 continue;

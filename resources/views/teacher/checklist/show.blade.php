@@ -43,7 +43,7 @@ $objectives = $checklists
             <div class="report-heading">
                 <h1>CEKLIST HARIAN</h1>
                 <h2>KB ROUDLOTUL ILMI</h2>
-                <h3>2026/2027</h3>
+                <h3>{{ \App\Support\AcademicYear::fromDate($firstChecklist?->date ?? now()) }}</h3>
             </div>
 
             <div class="report-date">

@@ -355,6 +355,7 @@ class DailyChecklistController extends Controller
 
         $students = $classId
             ? Student::where('school_class_id', $classId)
+                ->where('is_active', true)
                 ->orderBy('name')
                 ->get()
             : collect();
@@ -384,6 +385,7 @@ class DailyChecklistController extends Controller
 
         $students = $classId
             ? Student::where('school_class_id', $classId)
+                ->where('is_active', true)
                 ->orderBy('name')
                 ->get()
             : collect();
